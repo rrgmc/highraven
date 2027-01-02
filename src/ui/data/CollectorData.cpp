@@ -658,6 +658,12 @@ void CollectorData::setSwitch(const QString &session, const QString &id, bool is
     send("PUT", u"/sessions/%1/switches"_s.arg(session), {{id, isOn}});
 }
 
+void CollectorData::setTitle(const QString &session, const QString &title)
+{
+    const QJsonValue value = title.isEmpty() ? QJsonValue(QJsonValue::Null) : QJsonValue(title);
+    send("PUT", u"/sessions/%1/title"_s.arg(session), {{"title"_L1, value}});
+}
+
 void CollectorData::setCategory(const QString &session, std::optional<qint64> category)
 {
     send("PUT", u"/sessions/%1/category"_s.arg(session), {{"category"_L1, orNull(category)}});

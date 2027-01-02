@@ -42,7 +42,7 @@ private fun Session.hasPull(number: Int): Boolean =
 
 private fun Session.has(text: String): Boolean {
     fun String.has() = contains(text, ignoreCase = true)
-    return title.has() || project.has() || machine.has() || account.has() || agent.has() || category.name.has() ||
+    return title.has() || originalTitle.has() || project.has() || machine.has() || account.has() || agent.has() || category.name.has() ||
         summary.has() || cwd.has() || Texts.badge(this).has() || needs?.message.orEmpty().has() ||
         attention?.note.orEmpty().has() ||
         repos.any { it.repo.has() || it.branch.has() } ||

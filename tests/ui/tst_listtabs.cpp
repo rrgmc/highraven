@@ -84,7 +84,7 @@ private slots:
     {
         begin();
         QVERIFY(!panel->settings().contains("group_tab"));
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         clickTab(1);
         QCOMPARE(saved.size(), 1);
         const QJsonObject settings = panel->settings();
@@ -101,7 +101,7 @@ private slots:
         live->board().apply({three->turn(live->now())});
         begin({{"group", QJsonArray{"status"}}, {"group_tab", "status=needs_you"}});
         QCOMPARE(shown(), QStringList{"First"});
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         live->board().apply({one->turn(live->now())});
         QCOMPARE(tabs(), QStringList{"Working"});
         QCOMPARE(shown().size(), 3);
@@ -200,7 +200,7 @@ private slots:
     void showingASession()
     {
         begin();
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         sessions()->showItem(three->key());
         QCOMPARE(shown(), QStringList{"Third"});
         QCOMPARE(selected(), QStringList{"Third"});

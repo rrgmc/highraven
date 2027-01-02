@@ -1,7 +1,7 @@
 #include "ui/rows/CountsBoard.h"
 
-#include "look/Colors.h"
-#include "look/PlainText.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/PlainText.h"
 #include "ui/data/SessionCounts.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/SessionDelegate.h"
@@ -381,7 +381,7 @@ public:
             lines << texts::possiblyStuck(m_group.stuck);
         if (m_board.isClickable())
             lines << CountsBoard::tr("Click to flash them in the session lists.");
-        setToolTip(dialogs::plainToolTip(lines.join(u'\n')));
+        setToolTip(mirante::plainToolTip(lines.join(u'\n')));
         if (m_board.isClickable())
             setCursor(Qt::PointingHandCursor);
         else
@@ -401,9 +401,9 @@ protected:
         switch (m_shape) {
         case Shape::Heading:
             painter.setPen(Qt::NoPen);
-            painter.setBrush(colors::mix(style.palette().color(QPalette::Base),
-                                         style.palette().color(QPalette::Text),
-                                         rowcolors::headingShade(colors::isDark(style.palette()))));
+            painter.setBrush(mirante::colors::mix(
+                style.palette().color(QPalette::Base), style.palette().color(QPalette::Text),
+                rowcolors::headingShade(mirante::colors::isDark(style.palette()))));
             painter.drawRoundedRect(rect(), 4, 4);
             paintName(painter, rect().adjusted(7, 0, -7, 0));
             return;
@@ -556,14 +556,14 @@ protected:
         const QPalette &palette = m_board.rowStyle().palette();
         const QColor base = palette.color(QPalette::Base);
         const QColor text = palette.color(QPalette::Text);
-        painter.setPen(QPen(colors::mix(base, text, 0.18), 1));
-        painter.setBrush(colors::mix(base, text, 0.025));
+        painter.setPen(QPen(mirante::colors::mix(base, text, 0.18), 1));
+        painter.setBrush(mirante::colors::mix(base, text, 0.025));
         for (const QRect &card : m_board.m_arranged.cards)
             painter.drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8);
         for (const QRect &line : m_board.m_arranged.lines)
-            painter.fillRect(line, colors::mix(base, text, 0.09));
+            painter.fillRect(line, mirante::colors::mix(base, text, 0.09));
         painter.setPen(Qt::NoPen);
-        painter.setBrush(colors::mix(base, text, 0.3));
+        painter.setBrush(mirante::colors::mix(base, text, 0.3));
         for (const QPoint &blank : m_board.m_arranged.blanks)
             painter.drawEllipse(QPointF(blank), 1.4, 1.4);
     }

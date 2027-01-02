@@ -2,7 +2,7 @@
 
 #include "dialogs/ConnectDialog.h"
 #include "dialogs/DialogParts.h"
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -129,8 +129,8 @@ void CollectorsDialog::refresh()
             auto *item = new QTreeWidgetItem(
                 m_list, {name, link->place() ? link->place()->toString() : QString(), state});
             item->setData(0, Qt::UserRole, link->id().toString());
-            item->setToolTip(0, dialogs::plainToolTip(name));
-            item->setToolTip(2, dialogs::plainToolTip(link->error()));
+            item->setToolTip(0, mirante::plainToolTip(name));
+            item->setToolTip(2, mirante::plainToolTip(link->error()));
             if (link->id() == chosen)
                 item->setSelected(true);
         }

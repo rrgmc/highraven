@@ -51,7 +51,7 @@ data class MarksState(
 }
 
 /**
- * Archives sessions, sets them aside, and sets their levels, switches and categories. It changes nothing by itself: the
+ * Archives sessions, sets them aside, and sets their levels, switches, categories and titles. It changes nothing by itself: the
  * board does when the collector says so. Nothing is tried again or kept for later. It goes on when the screen is made anew.
  */
 class SessionMarks(
@@ -68,7 +68,9 @@ class SessionMarks(
     /** From the main thread. Without a connection it says so at once. */
     fun change(session: Session, change: SessionChange) {
         val collector = board.state.value.collector ?: return
-        start(AskedChange(collector.fingerprint, collector.name, session.id, session.title, change))
+        // What it is called once that is made, so that the message has the title that one sees.
+        val title = if (change is SessionChange.SetTitle) change.title ?: session.originalTitle else session.title
+        start(AskedChange(collector.fingerprint, collector.name, session.id, title, change))
     }
 
     fun undo(result: ChangeResult) {
@@ -106,6 +108,7 @@ private fun AskedChange.shows(state: BoardState, before: BoardState): Boolean {
             null -> session.category.source != CategorySource.Manual
             else -> session.category.source == CategorySource.Manual && session.category.id == change.category
         } || before.session() == null
+        is SessionChange.SetTitle -> session == null || if (change.title == null) !session.isRenamed else session.title == change.title
         is SessionChange.SetAside -> session == null || session.isSetAside == (change.wait != null)
         is SessionChange.SetLevel -> session == null || when {
             change.level.isDefault -> session.attention == null

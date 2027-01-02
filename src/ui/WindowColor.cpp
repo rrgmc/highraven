@@ -1,7 +1,7 @@
 #include "ui/WindowColor.h"
 
-#include "dashboard/DashboardPage.h"
-#include "look/FrameColor.h"
+#include "mirante/dashboard/DashboardPage.h"
+#include "mirante/look/FrameColor.h"
 #include "platform/gui/Desktop.h"
 #include "ui/AppToolBar.h"
 
@@ -51,7 +51,7 @@ bool WindowColor::eventFilter(QObject *watched, QEvent *event)
     return QObject::eventFilter(watched, event);
 }
 
-void WindowColor::add(DashboardPage *page) const
+void WindowColor::add(mirante::DashboardPage *page) const
 {
     page->setFrameColor(m_color);
 }
@@ -61,23 +61,24 @@ void WindowColor::paint(QMainWindow *window) const
     const bool hasColor = m_color.isValid();
     const auto bars = window->findChildren<QToolBar *>(Qt::FindDirectChildrenOnly);
     for (QToolBar *bar : bars) {
-        framecolor::setColor(bar, m_color);
+        mirante::framecolor::setColor(bar, m_color);
         bar->setAutoFillBackground(hasColor);
         if (auto *appBar = qobject_cast<AppToolBar *>(bar))
-            appBar->setFieldColor(hasColor ? framecolor::fieldColor(m_color) : QColor());
+            appBar->setFieldColor(hasColor ? mirante::framecolor::fieldColor(m_color) : QColor());
     }
     // On macOS it is the system's, over the screen.
     if (auto *menu = qobject_cast<QMenuBar *>(window->menuWidget())) {
-        framecolor::setColor(menu, m_color);
+        mirante::framecolor::setColor(menu, m_color);
         menu->setAutoFillBackground(hasColor);
     }
     // What is on neither a panel nor a gap, such as the text of a window with no dashboard. The
     // title bar's color would show through it on macOS.
     window->centralWidget()->setAutoFillBackground(hasColor);
-    const auto pages = window->findChildren<DashboardPage *>();
-    for (DashboardPage *page : pages)
+    const auto pages = window->findChildren<mirante::DashboardPage *>();
+    for (mirante::DashboardPage *page : pages)
         add(page);
-    desktop::setTitleBarColor(window, m_color, hasColor ? framecolor::textOn(m_color) : QColor());
+    desktop::setTitleBarColor(window, m_color,
+                              hasColor ? mirante::framecolor::textOn(m_color) : QColor());
 }
 
 } // namespace highraven

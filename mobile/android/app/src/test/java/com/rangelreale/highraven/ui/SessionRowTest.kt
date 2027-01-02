@@ -771,6 +771,25 @@ class SessionRowTest {
         }
     }
 
+    /** No layout hides it, and it is the first of them. */
+    @Test
+    fun aTitleOfMineHasAPencil() {
+        attention = sampleAttention
+        val plain = Session(id = "claude:1", title = "One", attention = SessionAttention("held"))
+        val renamed = plain.copy(isRenamed = true, originalTitle = "Uno")
+        fun drawn(description: String) =
+            compose.onNode(hasContentDescription(description, substring = true), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        for (look in listOf(SessionLook(), hidesAll, besideTitle)) {
+            assertEquals("it takes no line", height(plain, look), height(renamed, look))
+            val places = listOf(title(renamed).fetchSemanticsNode().boundsInRoot, drawn("Renamed, was “Uno”"), drawn("Attention: On Hold"))
+            for ((one, next) in places.zipWithNext()) assertTrue("$places", one.right < next.left)
+        }
+        has(said(renamed, ListLook(hidesAll)), "Renamed, was “Uno”")
+        // Its agent had given it none.
+        has(said(renamed.copy(originalTitle = ""), ListLook()), "Renamed, had no title")
+        hasNot(said(plain, ListLook()), "Renamed")
+    }
+
     private fun held(id: String, counts: Boolean, dimmed: Boolean, note: String = "") =
         sample(id).copy(attention = SessionAttention("held", note, SampleBoard.now.minusSeconds(7200), counts, dimmed))
 

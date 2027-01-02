@@ -21,16 +21,19 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -107,6 +110,10 @@ class SessionMenuTest {
                         val kept = it.attention?.takeIf { its -> its.level == change.level.id } ?: SessionAttention(change.level.id, since = SampleBoard.now)
                         if (it.id != id) it else it.with(kept.copy(note = change.note ?: kept.note).takeUnless { change.level.isDefault })
                     }
+                    is SessionChange.SetTitle -> state.map {
+                        val own = if (it.isRenamed) it.originalTitle else it.title
+                        if (it.id != id) it else it.copy(title = change.title ?: own, isRenamed = change.title != null, originalTitle = own.takeIf { change.title != null }.orEmpty())
+                    }
                     is SessionChange.SetSwitch -> state.map {
                         if (it.id == id) it.copy(switches = it.switches - change.choice.id + listOfNotNull(change.choice.id.takeIf { change.isOn })) else it
                     }
@@ -118,6 +125,10 @@ class SessionMenuTest {
 
     private fun withAttention() {
         board.state.value = board.state.value.let { it.copy(data = it.data.copy(attention = sampleAttention)) }
+    }
+
+    private fun withRenaming() {
+        board.state.value = board.state.value.let { it.copy(data = it.data.copy(canRename = true)) }
     }
 
     private fun Session.with(attention: SessionAttention?) = copy(attention = attention)
@@ -284,7 +295,7 @@ class SessionMenuTest {
 
     private fun inDialog(text: String) = compose.onNode(hasText(text) and hasClickAction() and hasAnyAncestor(isDialog()))
 
-    private fun noteField() = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
+    private fun textField() = compose.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
 
     @Test
     fun theLevelsAreTheCollectorsList() {
@@ -340,7 +351,7 @@ class SessionMenuTest {
             inMenu("Note…").performClick()
         }
         open()
-        noteField().assertIsFocused().performTextInput("  waits for the design team ")
+        textField().assertIsFocused().performTextInput("  waits for the design team ")
         inDialog("Save").performClick()
         text("Note saved: Speed up the tests").assertIsDisplayed()
         assertEquals("claude:2" to SessionChange.SetLevel(held, "waits for the design team"), asked.last())
@@ -348,13 +359,13 @@ class SessionMenuTest {
 
         // The same again is no change.
         open()
-        noteField().assert(hasText("waits for the design team", substring = true))
+        textField().assert(hasText("waits for the design team", substring = true))
         inDialog("Save").performClick()
         assertEquals(1, asked.size)
 
         // What is too long is cut, and no character in two.
         open()
-        noteField().performTextReplacement("a".repeat(199) + "\uD83D\uDE80 and more")
+        textField().performTextReplacement("a".repeat(199) + "\uD83D\uDE80 and more")
         text("199 of 200 characters").assertIsDisplayed()
         inDialog("Save").performClick()
         assertEquals("claude:2" to SessionChange.SetLevel(held, "a".repeat(199)), asked.last())
@@ -377,13 +388,106 @@ class SessionMenuTest {
         press("Speed up the tests")
         inMenu("Attention…").performClick()
         inMenu("Note…").performClick()
-        noteField().performTextInput("The vendor")
+        textField().performTextInput("The vendor")
         change { all -> all.map { it.with(null) } }
         text("Its level has ended").assertIsDisplayed()
         inDialog("Save").assertIsNotEnabled()
         change { all -> all.map { if (it.id == "claude:2") it.with(SessionAttention("quiet")) else it } }
         inDialog("Save").performClick()
         assertEquals("the level that it has now", "claude:2" to SessionChange.SetLevel(sampleAttention.levels[3], "The vendor"), asked.last())
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    fun aSessionIsRenamedAndGetsItsOwnTitleBack() {
+        withRenaming()
+        obey()
+        show()
+        press("Speed up the tests")
+        inMenu("Restore original title").assertDoesNotExist()
+        inMenu("Rename…").performClick()
+        textField().assertIsFocused().assert(hasText("Speed up the tests"))
+        text("18 of 80 characters").assertIsDisplayed()
+        textField().performTextReplacement("  Faster  tests ")
+        inDialog("Save").performClick()
+        text("Renamed: Faster tests").assertIsDisplayed()
+        assertEquals(listOf<Pair<String, SessionChange>>("claude:2" to SessionChange.SetTitle("Faster tests")), asked)
+        compose.onNodeWithContentDescription("Renamed, was “Speed up the tests”", substring = true, useUnmergedTree = true).assertExists()
+
+        // The same again is no change.
+        press("Faster tests")
+        inMenu("Rename…").performClick()
+        text("Original title: Speed up the tests").assertIsDisplayed()
+        inDialog("Save").performClick()
+        assertEquals(1, asked.size)
+
+        press("Faster tests")
+        inMenu("Restore original title").assert(hasText("Speed up the tests")).performClick()
+        text("Original title restored: Speed up the tests").assertIsDisplayed()
+        assertEquals("claude:2" to SessionChange.SetTitle(null), asked.last())
+        compose.onNodeWithContentDescription("Renamed, was", substring = true, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w320dp-h891dp")
+    fun anEmptyTitleRestoresAndALongOneIsCut() {
+        withRenaming()
+        obey()
+        show()
+        fun open(title: String) {
+            press(title)
+            inMenu("Rename…").performClick()
+        }
+        // What is too long is cut, and an emoji is one character, as the collector counts.
+        open("Speed up the tests")
+        textField().performTextReplacement("\uD83D\uDE80" + "a".repeat(90))
+        text("80 of 80 characters").assertIsDisplayed()
+        inDialog("Save").performClick()
+        val long = "\uD83D\uDE80" + "a".repeat(79)
+        assertEquals("claude:2" to SessionChange.SetTitle(long), asked.last())
+
+        open(long)
+        compose.onNodeWithContentDescription("Clear the title").performClick()
+        inDialog("Save").performClick()
+        assertEquals("claude:2" to SessionChange.SetTitle(null), asked.last())
+        text("Original title restored: Speed up the tests").assertIsDisplayed()
+
+        // Nothing is made while it is not connected, and what I typed stays.
+        open("Speed up the tests")
+        textField().performTextReplacement("Faster tests")
+        board.state.value = board.state.value.copy(link = Link.Trying(SampleBoard.now, Trouble.NoAnswer))
+        text("Nothing can be changed while Home is not connected.").assertIsDisplayed()
+        inDialog("Save").assertIsNotEnabled()
+        board.state.value = board.state.value.copy(link = Link.Connected)
+        textField().assert(hasText("Faster tests"))
+        assertEquals(2, asked.size)
+    }
+
+    /** An old collector does not know the request. What another one renamed stays as it is. */
+    @Test
+    fun withoutTheRequestNeitherCommandIsThere() {
+        change { all -> all.map { if (it.id == "claude:2") it.copy(isRenamed = true, originalTitle = "Tests") else it } }
+        show()
+        press("Speed up the tests")
+        inMenu("Hide").assertIsDisplayed()
+        inMenu("Rename…").assertDoesNotExist()
+        inMenu("Restore original title").assertDoesNotExist()
+    }
+
+    @Test
+    fun thePageOfARenamedSessionHasItsOriginalTitle() {
+        withRenaming()
+        val session = board.state.value.data.sessions.first().copy(title = "The search", isRenamed = true, originalTitle = "Add a search field")
+        change { all -> all.map { if (it.id == session.id) session else it } }
+        obey()
+        show(details = session)
+        text("Renamed, was “Add a search field”").assertIsDisplayed()
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Original title"))
+        text("Original title").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Set the category and more…").performClick()
+        inMenu("Rename…").assertIsDisplayed()
+        inMenu("Restore original title").performClick()
+        assertEquals("claude:1" to SessionChange.SetTitle(null), asked.single())
     }
 
     @Test
@@ -446,14 +550,17 @@ class SessionMenuTest {
         obey()
         show(details = session)
         text("On Hold for 12 days: waits for the design team").assertIsDisplayed()
-        text("Waits for something outside.").assertIsDisplayed()
-        text("Ongoing").assertIsDisplayed()
-        text("Work without an end.").assertIsDisplayed()
-        text("Favorite").assertIsDisplayed()
-        text("Easy to find.").assertIsDisplayed()
+        // Each is under "About" too.
+        for (name in listOf("Ongoing", "Favorite")) {
+            compose.onAllNodesWithText(name, useUnmergedTree = true).onFirst().assertIsDisplayed()
+        }
         // One that is not in the list goes by its ID.
         text("Gone since").assertIsDisplayed()
         text("Its level leaves it out").performScrollTo().assertIsDisplayed()
+        // What each does is under "About".
+        for (about in listOf("Waits for something outside.", "Work without an end.", "Easy to find.")) {
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(about))
+        }
         compose.onAllNodesWithText("Attention…").assertCountEquals(0)
         compose.onNodeWithContentDescription("Set the category and more…").performClick()
         inMenu("Attention…").performClick()

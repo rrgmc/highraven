@@ -1,6 +1,6 @@
 #pragma once
 
-#include "dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardPage.h"
 
 #include <QObject>
 #include <QPointer>
@@ -9,11 +9,15 @@ class QAction;
 class QMenu;
 class QToolButton;
 
+namespace mirante
+{
+class EditBar;
+} // namespace mirante
+
 namespace highraven
 {
 
 class CollectorData;
-class EditBar;
 
 // The commands on the dashboard that a window shows, for its menus and for its row of buttons. The
 // main window and every detached one has a set of its own, so a key acts in the window that has it.
@@ -24,11 +28,12 @@ class DashboardActions : public QObject
 public:
     // `data` is for the buttons of the collector and the notifications, and for the filter. A
     // window without it, null, has none of them.
-    DashboardActions(const DashboardServices &services, CollectorData *data, QWidget *window);
+    DashboardActions(const mirante::DashboardServices &services, CollectorData *data,
+                     QWidget *window);
 
     // Null while the window shows no dashboard.
-    void setPage(DashboardPage *page);
-    DashboardPage *page() const { return m_page; }
+    void setPage(mirante::DashboardPage *page);
+    mirante::DashboardPage *page() const { return m_page; }
 
     // Undo and Redo.
     void fillEditMenu(QMenu *menu) const;
@@ -67,10 +72,10 @@ private:
     void editFilter();
     void exportToFile();
 
-    DashboardServices m_services;
+    mirante::DashboardServices m_services;
     CollectorData *m_data = nullptr;
     QWidget *m_window = nullptr;
-    QPointer<DashboardPage> m_page;
+    QPointer<mirante::DashboardPage> m_page;
 
     QAction *m_edit = nullptr;
     QAction *m_addPanel = nullptr;
@@ -83,7 +88,7 @@ private:
     QAction *m_duplicate = nullptr;
     QAction *m_export = nullptr;
     QMenu *m_layouts = nullptr;
-    EditBar *m_editBar = nullptr;
+    mirante::EditBar *m_editBar = nullptr;
     QToolButton *m_addButton = nullptr;
 };
 

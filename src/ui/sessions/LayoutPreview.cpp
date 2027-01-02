@@ -1,6 +1,6 @@
 #include "ui/sessions/LayoutPreview.h"
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 #include "protocol/Account.h"
 #include "ui/data/SessionContext.h"
 #include "ui/data/SessionListModel.h"
@@ -150,7 +150,7 @@ LayoutPreview::LayoutPreview(const PillLooks &looks, const RowsLook &rows, QWidg
     connect(m_wide, &QRadioButton::toggled, this, &LayoutPreview::placeList);
 
     auto *head = new QHBoxLayout;
-    head->addWidget(Card::makeHeading(tr("Preview"), this));
+    head->addWidget(mirante::Card::makeHeading(tr("Preview"), this));
     head->addStretch(1);
     head->addWidget(m_wide);
     head->addWidget(narrow);

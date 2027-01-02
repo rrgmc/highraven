@@ -188,6 +188,7 @@ void StoreTest::refusesADatabaseOfAnotherVersion()
 void StoreTest::upgradesTheVersionBefore()
 {
     const Store::Seen looked{kNoon, kNoon + 1h, 1, true};
+    const Store::Title mine{u"The cart"_s, kNoon + 1h, 2, true};
     {
         Store store(file());
         store.addSession(u"claude:s1"_s, false);
@@ -195,6 +196,8 @@ void StoreTest::upgradesTheVersionBefore()
     }
     for (const QString &column : {u"until"_s, u"at"_s, u"changed"_s, u"unsent"_s})
         run(u"ALTER TABLE sessions DROP COLUMN seen_%1"_s.arg(column));
+    for (const QString &column : {u"title"_s, u"title_at"_s, u"title_changed"_s, u"title_unsent"_s})
+        run(u"ALTER TABLE sessions DROP COLUMN "_s + column);
     run(u"DROP TABLE check_runs"_s);
     run(u"PRAGMA user_version = 20"_s);
     {
@@ -205,10 +208,13 @@ void StoreTest::upgradesTheVersionBefore()
         QCOMPARE(sessions.first().asideWait, u"e1"_s);
         QVERIFY(!sessions.first().seen);
         QCOMPARE(sessions.last().seen, Store::Seen());
+        QCOMPARE(sessions.first().title, Store::Title());
         store.setSeen(u"claude:s1"_s, looked);
+        store.setTitle(u"claude:s1"_s, mine);
     }
     const Store store(file()); // once
     QCOMPARE(store.sessions().first().seen, looked);
+    QCOMPARE(store.sessions().first().title, mine);
 }
 
 void StoreTest::refusesAFileThatIsNoDatabase()

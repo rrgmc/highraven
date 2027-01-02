@@ -1,7 +1,7 @@
 #include "ui/dashboard/SessionDashboardRules.h"
 
-#include "dashboard/Dashboard.h"
-#include "dashboard/DashboardRules.h"
+#include "mirante/dashboard/Dashboard.h"
+#include "mirante/dashboard/DashboardRules.h"
 #include "ui/data/PanelSettings.h"
 
 namespace highraven
@@ -10,15 +10,15 @@ namespace highraven
 namespace
 {
 
-class SessionDashboardRules : public DashboardRules
+class SessionDashboardRules : public mirante::DashboardRules
 {
 public:
     // Nothing to convert at present (docs/design.md, "Settings of earlier versions"). A change that
     // an earlier version's dashboards do not fit converts them here (AGENTS.md).
-    void convert(Dashboard &) const override {}
+    void convert(mirante::Dashboard &) const override {}
 
     // Those that go by another panel go by its copy.
-    void changeIds(Panel &panel, const QHash<QString, QString> &given) const override
+    void changeIds(mirante::Panel &panel, const QHash<QString, QString> &given) const override
     {
         const auto change = [&panel, &given](QLatin1StringView key) {
             const auto id = given.constFind(panel.settings.value(key).toString());
@@ -33,7 +33,7 @@ public:
 
 } // namespace
 
-const DashboardRules &sessionDashboardRules()
+const mirante::DashboardRules &sessionDashboardRules()
 {
     static const SessionDashboardRules rules;
     return rules;

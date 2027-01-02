@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -18,9 +19,15 @@ import com.rangelreale.highraven.live.Link
 import com.rangelreale.highraven.live.SampleBoard
 import com.rangelreale.highraven.live.busy
 import com.rangelreale.highraven.meaning.ForgeTrouble
+import com.rangelreale.highraven.meaning.SessionState
+import com.rangelreale.highraven.meaning.SessionStatus
+import com.rangelreale.highraven.meaning.StatusKind
+import com.rangelreale.highraven.sampleAttention
 import java.time.Instant
 import java.util.TimeZone
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -69,6 +76,38 @@ class SessionDetailsTest {
         )) {
             list.performScrollToNode(hasText(text))
         }
+    }
+
+    /** As the desktop's: its state with since when and what it waits for, then whose it is. */
+    @Test
+    fun theTopHasTheStatusAndThePills() {
+        val one = checkNotNull(SampleBoard.busy.data.sessions.find { it.id == "claude:links" })
+        val session = one.copy(
+            state = SessionState.Background,
+            status = SessionStatus(StatusKind.Waiting),
+            subagents = 0,
+            background = false,
+            waitPr = "ci",
+            project = "example/shop",
+            machine = "laptop",
+            account = "work",
+            switches = listOf("favorite"),
+        )
+        val open = OpenSession(SessionTarget(session.id, checkNotNull(SampleBoard.busy.collector).fingerprint.text), session = session)
+        compose.setContent {
+            CompositionLocalProvider(LocalClock provides { SampleBoard.now }, LocalAttention provides sampleAttention) {
+                HighRavenTheme { SessionScreen(SampleBoard.busy, open, null, SessionActions()) }
+            }
+        }
+        fun top(text: String) = compose.onNodeWithText(text, substring = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val status = top("Waiting")
+        for (beside in listOf("since ", "waits on CI")) assertTrue(beside, top(beside).top < status.bottom)
+        val pills = listOf("Project: example/shop", "Account: work", "Agent: Claude Code", "Machine: laptop")
+            .map { compose.onNodeWithContentDescription(it, useUnmergedTree = true).assertIsDisplayed().fetchSemanticsNode().boundsInRoot }
+        assertEquals(pills.sortedBy { it.left }, pills)
+        assertTrue(pills.all { it.top > top("Favorite").top })
+        // What a switch does is further down.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Easy to find."))
     }
 
     @Test

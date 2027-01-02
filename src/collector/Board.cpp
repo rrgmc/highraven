@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <iterator>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace highraven
@@ -192,6 +193,7 @@ void Board::load()
         if (!session.seen)
             fromBefore.append(session.id);
         member.attention = session.attention;
+        member.title = session.title;
         member.told = session.told;
         if (!session.base.isEmpty())
             member.timeline = SessionTimeline::fromBase(session.base);
@@ -574,9 +576,18 @@ QString Board::accountOf(const Member &member) const
     return m_accountNames.value(member.timeline.session().accountId);
 }
 
+QString Board::titleOf(const Member &member)
+{
+    return member.title.text.isEmpty() ? member.timeline.session().title : member.title.text;
+}
+
 Session Board::labeled(const Member &member) const
 {
     Session session = member.timeline.session();
+    if (!member.title.text.isEmpty()) {
+        session.isRenamed = true;
+        session.originalTitle = std::exchange(session.title, member.title.text);
+    }
     session.category = categoryOf(member);
     session.account = accountOf(member);
     if (const AttentionLevel &level = levelOf(member); !level.choice.isDefault) {
@@ -925,6 +936,40 @@ void Board::setSessionCategory(const QString &id, std::optional<qint64> category
     emit markMade();
 }
 
+void Board::setTitle(const QString &id, const QString &title)
+{
+    const QString clean = cleanLine(title, kMaxTitle + 1);
+    if (clean.isEmpty())
+        throw RequestError(RequestError::Kind::Invalid, u"the title is empty"_s);
+    if (clean != cleanLine(clean, kMaxTitle)) {
+        throw RequestError(RequestError::Kind::Invalid,
+                           u"the title has over %1 characters"_s.arg(kMaxTitle));
+    }
+    // The agent's own, typed again, is none of mine.
+    changeTitle(id, clean == member(id).timeline.session().title ? QString() : clean);
+}
+
+void Board::restoreTitle(const QString &id)
+{
+    changeTitle(id, {});
+}
+
+void Board::changeTitle(const QString &id, const QString &text)
+{
+    Member &found = member(id);
+    if (found.title.text == text)
+        return;
+    Store::Title title{text, now(), 0, true};
+    Store::Transaction transaction(m_store);
+    title.changed = m_store.nextMarkNumber();
+    m_store.setTitle(id, title);
+    transaction.commit();
+    found.title = title;
+    emit sessionsChanged({id});
+    emit activityChanged();
+    emit markMade();
+}
+
 void Board::setAside(const QString &id, const QString &wait)
 {
     Member &found = member(id);
@@ -1210,6 +1255,13 @@ SessionMark Board::markOf(const QString &id, const Store::Seen &seen)
     return mark;
 }
 
+SessionMark Board::markOf(const QString &id, const Store::Title &title)
+{
+    SessionMark mark{id, SessionMark::Kind::Title, false, std::nullopt, title.at};
+    mark.title = title.text;
+    return mark;
+}
+
 Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
 {
     MarksPage page;
@@ -1220,6 +1272,8 @@ Board::MarksPage Board::marksAfter(qint64 since, const QString &machine) const
             page.marks += marksOf(id, member, Store::Marks::Archive | Store::Marks::Category);
         if (member.seen.changed > since)
             page.marks.append(markOf(id, member.seen));
+        if (member.title.changed > since)
+            page.marks.append(markOf(id, member.title));
         for (const auto &[name, said] : member.attention.asKeyValueRange()) {
             if (said.changed > since)
                 page.marks.append(markOf(id, name, said));
@@ -1267,6 +1321,8 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
         bool isToTell = false;
         Store::Seen seen{};
         bool isSeenToTell = false; // the same of what I have seen
+        Store::Title title{};
+        bool isTitleToTell = false; // and of its title
     };
     const Time time = now();
     QStringList unknown; // in the order of the marks
@@ -1289,12 +1345,12 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
             attention.append(mark);
             continue;
         }
-        Change &change =
-            changes
-                .try_emplace(mark.session, Change{member.marks, member.archived,
-                                                  member.unarchivedAt, member.isCategoryManual,
-                                                  member.categoryId, false, member.seen, false})
-                .first->second;
+        Change &change = changes
+                             .try_emplace(mark.session,
+                                          Change{member.marks, member.archived, member.unarchivedAt,
+                                                 member.isCategoryManual, member.categoryId, false,
+                                                 member.seen, false, member.title, false})
+                             .first->second;
         if (mark.kind == SessionMark::Kind::Seen) {
             // From a clock that is far ahead: the session's events have other times here, and it
             // would hide what is yet to happen.
@@ -1311,6 +1367,20 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
                     change.seen.isUnsent = true;
             } else if (tie == Tie::TakeTheirs) {
                 change.seen.isUnsent = false; // the primary has it already
+            }
+            continue;
+        }
+        if (mark.kind == SessionMark::Kind::Title) {
+            Store::Title &title = change.title;
+            const bool isSame = mark.at == title.at && mark.title == title.text;
+            if (isSame) {
+                if (tie == Tie::TakeTheirs)
+                    title.isUnsent = false; // the primary has it already
+            } else if (mark.at > title.at || (mark.at == title.at && tie == Tie::TakeTheirs)) {
+                title = {mark.title, mark.at, title.changed, false};
+                change.isTitleToTell = true; // to one that asks for all marks
+            } else if (tie == Tie::KeepOwn) {
+                change.isTitleToTell = true;
             }
             continue;
         }
@@ -1352,6 +1422,7 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
     }
 
     QSet<QString> changed;
+    bool hasNewTitle = false;
     std::map<QString, QList<Wait>> seen;
     {
         Store::Transaction transaction(m_store);
@@ -1361,6 +1432,10 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
                 change.seen.changed = m_store.nextMarkNumber();
             if (change.seen != member.seen)
                 m_store.setSeen(id, change.seen);
+            if (change.isTitleToTell)
+                change.title.changed = m_store.nextMarkNumber();
+            if (change.title != member.title)
+                m_store.setTitle(id, change.title);
             // A tie taken from the primary can change the category alone.
             if (!change.isToTell && change.marks == member.marks &&
                 change.archived == member.archived && change.unarchivedAt == member.unarchivedAt &&
@@ -1386,8 +1461,11 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
     for (const auto &[id, change] : changes) {
         Member &member = m_members.at(id);
         member.seen = change.seen;
+        const bool isRetitled = change.title.text != member.title.text;
+        hasNewTitle |= isRetitled;
+        member.title = change.title;
         if (!changed.contains(id)) {
-            if (noteClock(member, time))
+            if (noteClock(member, time) || isRetitled)
                 changed.insert(id);
             continue;
         }
@@ -1402,6 +1480,8 @@ QStringList Board::applyMarks(const QList<SessionMark> &marks, const QString &ma
     }
     if (!changed.isEmpty())
         emit sessionsChanged(changed);
+    if (hasNewTitle)
+        emit activityChanged();
     // After the archive, which can be of the same session.
     if (!attention.isEmpty())
         settle(time);
@@ -1476,6 +1556,8 @@ QList<SessionMark> Board::pendingMarks(const QString &machine)
         pending += marksOf(id, member, marks.unsent);
         if (member.seen.isUnsent)
             pending.append(markOf(id, member.seen));
+        if (member.title.isUnsent)
+            pending.append(markOf(id, member.title));
         for (const auto &[name, said] : member.attention.asKeyValueRange()) {
             if (said.isUnsent)
                 pending.append(markOf(id, name, said));
@@ -1498,6 +1580,7 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
     std::map<QString, Store::Marks> taken;
     std::map<QString, AttentionRows> takenAttention;
     std::map<QString, Store::Seen> takenSeen;
+    std::map<QString, Store::Title> takenTitles;
     for (const SessionMark &mark : sent) {
         const auto found = m_members.find(mark.session);
         if (found == m_members.end() || (unknown.contains(mark.session) && mark.at >= oldest))
@@ -1508,6 +1591,14 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
                 Store::Seen seen = member.seen;
                 seen.isUnsent = false;
                 takenSeen.insert_or_assign(mark.session, seen);
+            }
+            continue;
+        }
+        if (mark.kind == SessionMark::Kind::Title) {
+            if (member.title.isUnsent && markOf(mark.session, member.title) == mark) {
+                Store::Title title = member.title;
+                title.isUnsent = false;
+                takenTitles.insert_or_assign(mark.session, title);
             }
             continue;
         }
@@ -1533,7 +1624,7 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
     std::erase_if(taken, [this](const auto &entry) {
         return entry.second == m_members.at(entry.first).marks;
     });
-    if (taken.empty() && takenAttention.empty() && takenSeen.empty())
+    if (taken.empty() && takenAttention.empty() && takenSeen.empty() && takenTitles.empty())
         return;
     Store::Transaction transaction(m_store);
     for (const auto &[id, marks] : taken)
@@ -1544,11 +1635,15 @@ void Board::acknowledgeMarks(const QList<SessionMark> &sent, const QStringList &
     }
     for (const auto &[id, seen] : takenSeen)
         m_store.setSeen(id, seen);
+    for (const auto &[id, title] : takenTitles)
+        m_store.setTitle(id, title);
     transaction.commit();
     for (const auto &[id, marks] : taken)
         m_members.at(id).marks = marks;
     for (const auto &[id, seen] : takenSeen)
         m_members.at(id).seen = seen;
+    for (const auto &[id, title] : takenTitles)
+        m_members.at(id).title = title;
     for (const auto &[id, rows] : takenAttention)
         m_members.at(id).attention.insert(rows);
 }
@@ -1921,7 +2016,7 @@ ActivityPage Board::pageOf(QList<Place> &places, const QString &before, int limi
         activity.waitPr = place.entry->waitPr;
         activity.background = place.entry->background;
         activity.sessionId = session.id;
-        activity.title = session.title;
+        activity.title = titleOf(*place.member);
         activity.project = session.project;
         activity.machine = session.machine;
         activity.account = accountOf(*place.member);
@@ -2369,7 +2464,7 @@ void Board::tellWhatIsDue(Time now)
         const Session &session = member.timeline.session();
         QList<Notice> notices;
         for (const Wait &wait : std::as_const(due)) {
-            Notice notice = noticeOf(session, wait.kind, now);
+            Notice notice = noticeOf(member, wait.kind, now);
             if (session.needs) {
                 notice.question = session.needs->message;
                 notice.reason = session.needs->reason;
@@ -2401,13 +2496,14 @@ void Board::tellWhatIsDue(Time now)
     }
 }
 
-Notice Board::noticeOf(const Session &session, const QString &kind, Time now)
+Notice Board::noticeOf(const Member &member, const QString &kind, Time now)
 {
+    const Session &session = member.timeline.session();
     Notice notice;
     notice.kind = kind;
     notice.time = now;
     notice.sessionId = session.id;
-    notice.title = session.title;
+    notice.title = titleOf(member);
     notice.project = session.project;
     notice.machine = session.machine;
     return notice;
@@ -2467,7 +2563,7 @@ void Board::tellStatuses(Time now)
             continue;
         Store::Transaction transaction(m_store);
         const bool isFirst = m_toldStatuses.remember(id, news->kind, news->subject, now);
-        Notice notice = noticeOf(session, news->kind, now);
+        Notice notice = noticeOf(member, news->kind, now);
         notice.status = session.work.value_or(WorkStatus());
         notice.waitEventId = news->kind + u':' + news->subject;
         if (isFirst && !isOld)
@@ -2534,6 +2630,7 @@ bool Board::hasMarkToSend(const Member &member, Time now)
     const Store::Marks &marks = member.marks;
     return ((marks.unsent & Store::Marks::Archive) != 0 && marks.archivedAt >= oldest) ||
            ((marks.unsent & Store::Marks::Category) != 0 && marks.categoryAt >= oldest) ||
+           (member.title.isUnsent && member.title.at >= oldest) ||
            std::ranges::any_of(member.attention, [oldest](const Store::Attention &said) {
                return said.isUnsent && said.setAt >= oldest;
            });

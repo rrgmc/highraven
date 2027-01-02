@@ -52,6 +52,7 @@ highraven_add_library(highraven_ui
     rows/CountsBoard.cpp rows/CountsBoard.h
     rows/FieldColumns.cpp rows/FieldColumns.h
     rows/FieldPills.cpp rows/FieldPills.h
+    rows/FilterIcons.cpp rows/FilterIcons.h
     rows/HoursDelegate.cpp rows/HoursDelegate.h
     rows/GroupTabBar.cpp rows/GroupTabBar.h
     rows/NoticePicture.cpp rows/NoticePicture.h
@@ -94,6 +95,7 @@ highraven_add_library(highraven_ui
     sessions/SessionView.cpp sessions/SessionView.h
     sessions/SessionWindows.cpp sessions/SessionWindows.h
     sessions/TerminalShower.cpp sessions/TerminalShower.h
+    sessions/TitleDialog.cpp sessions/TitleDialog.h
     sessions/UsageSettingsDialog.cpp sessions/UsageSettingsDialog.h
     sessions/ValueChip.cpp sessions/ValueChip.h
     style/AndroidIcon.cpp style/AndroidIcon.h
@@ -104,9 +106,10 @@ highraven_add_library(highraven_ui
     style/Icons.cpp style/Icons.h
     style/ImageFile.cpp style/ImageFile.h
     style/ImageIcon.cpp style/ImageIcon.h
-    style/NoteBar.cpp style/NoteBar.h)
+    style/NoteBar.cpp style/NoteBar.h
+    style/PinnedBar.cpp style/PinnedBar.h)
 target_link_libraries(highraven_ui PUBLIC
-    highraven_dashboard highraven_dialogs highraven_look highraven_notices
+    Mirante::Dashboard Mirante::Look highraven_dialogs highraven_notices
     highraven_platform_channel highraven_platform_gui highraven_platform_terminal
     highraven_protocol highraven_tray highraven_ui_data highraven_version
     shared::update_check

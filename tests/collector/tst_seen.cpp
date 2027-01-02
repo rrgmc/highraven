@@ -601,6 +601,8 @@ void SeenTest::aDatabaseFromBefore()
     // As version 20 left it.
     for (const QString &column : {u"until"_s, u"at"_s, u"changed"_s, u"unsent"_s})
         board.run(u"ALTER TABLE sessions DROP COLUMN seen_%1"_s.arg(column));
+    for (const QString &column : {u"title"_s, u"title_at"_s, u"title_changed"_s, u"title_unsent"_s})
+        board.run(u"ALTER TABLE sessions DROP COLUMN "_s + column);
     board.run(u"DROP TABLE check_runs"_s);
     board.run(u"PRAGMA user_version = 20"_s);
     for (int opened = 0; opened < 2; ++opened) {

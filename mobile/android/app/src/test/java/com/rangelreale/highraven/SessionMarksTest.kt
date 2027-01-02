@@ -174,6 +174,32 @@ class SessionMarksTest {
         }
     }
 
+    @Test
+    fun aTitleShowsWhenTheBoardHasItAndIsSaidAsItIsByThen() = test {
+        fun with(title: String, original: String?) {
+            board.state.value = board.state.value.having(listOf(session.copy(title = title, isRenamed = original != null, originalTitle = original.orEmpty())))
+        }
+        answer { ChangeAnswer.Done }
+        val marks = marks()
+        suspend fun change(change: SessionChange.SetTitle, happens: () -> Unit): String {
+            val before = asked.size
+            marks.change(board.state.value.data.sessions.single(), change)
+            waitUntil("$change is asked for") { asked.size == before + 1 }
+            delay(50)
+            assertEquals(change, marks.state.value.of(home, session.id))
+            happens()
+            val result = checkNotNull(marks.state.waitFor { it.result?.asked?.change == change }.result)
+            assertNull("the menu has the way back", result.undo)
+            return result.asked.title
+        }
+        with("Add a cart", null)
+        assertEquals("The cart", change(SessionChange.SetTitle("The cart")) { with("The cart", "Add a cart") })
+        assertEquals("Add a cart", change(SessionChange.SetTitle(null)) { with("Add a cart", null) })
+        // The agent's own title changed meanwhile.
+        assertEquals("The basket", change(SessionChange.SetTitle("The basket")) { with("The basket", "Add a cart") })
+        assertEquals("Add a cart", change(SessionChange.SetTitle(null)) { with("Add a cart and more", null) })
+    }
+
     /** A new event can have brought the session back before the board could show that it was gone. */
     @Test
     fun itDoesNotWaitForEver() = test {

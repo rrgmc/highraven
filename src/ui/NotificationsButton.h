@@ -3,11 +3,15 @@
 #include <QPointer>
 #include <QToolButton>
 
+namespace mirante
+{
+class PanelRegistry;
+} // namespace mirante
+
 namespace highraven
 {
 
 class PanelPopup;
-class PanelRegistry;
 
 // A bell that opens the last notifications in a list under it (docs/design.md, "Dashboards"). One
 // in every window that shows a dashboard.
@@ -17,9 +21,9 @@ class NotificationsButton : public QToolButton
 
 public:
     // Whether the registry has the panel that the list is.
-    static bool isPossible(const PanelRegistry &registry);
+    static bool isPossible(const mirante::PanelRegistry &registry);
 
-    explicit NotificationsButton(const PanelRegistry &registry, QWidget *parent = nullptr);
+    explicit NotificationsButton(const mirante::PanelRegistry &registry, QWidget *parent = nullptr);
 
 protected:
     void hideEvent(QHideEvent *event) override;
@@ -27,7 +31,7 @@ protected:
 private:
     void open();
 
-    const PanelRegistry &m_registry;
+    const mirante::PanelRegistry &m_registry;
     QPointer<PanelPopup> m_popup; // made at the first click, and kept with what it loaded
 };
 

@@ -3,7 +3,7 @@
 #include "dialogs/CategoryDialog.h"
 #include "dialogs/CopyCategoriesDialog.h"
 #include "dialogs/DialogParts.h"
-#include "look/ColorDot.h"
+#include "mirante/look/ColorDot.h"
 
 #include <QDialogButtonBox>
 #include <QHBoxLayout>
@@ -169,8 +169,8 @@ void CategoriesDialog::showCategories(const QList<Category> &categories)
         const QSignalBlocker quiet(m_list);
         m_list->clear();
         for (const Category &category : categories) {
-            auto *item =
-                new QListWidgetItem(icons::colorDot(QColor(category.color)), category.name);
+            auto *item = new QListWidgetItem(mirante::icons::colorDot(QColor(category.color)),
+                                             category.name);
             item->setData(Qt::UserRole, category.id);
             m_list->addItem(item);
             if (category.id == chosen)

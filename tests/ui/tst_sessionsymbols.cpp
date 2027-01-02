@@ -1,7 +1,7 @@
 // What a list shows of each session, and where: the state and the status as labels or as symbols
 // alone, the title beside them or below, the context and the times: what its layout says.
 #include "InMemorySessionPanelFixture.h"
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "platform/core/AppPaths.h"
 #include "ui/MainWindow.h"
 #include "ui/data/Texts.h"
@@ -161,12 +161,12 @@ private slots:
         live->data().layouts().change(set);
         const auto second = live->make("sessions", {{"layout", calm}, {"group", QJsonArray()}});
         const auto third = live->make("sessions", {{"group", QJsonArray()}});
-        const auto heightIn = [&](const PanelWidget &other) {
+        const auto heightIn = [&](const mirante::PanelWidget &other) {
             const auto *view = other.findChild<RowListView *>("sessionList");
             const auto *delegate = qobject_cast<RowDelegate *>(view->itemDelegate());
             return delegate->heightOf(indexOf(view, "Second"), 1400, delegate->styleOf(*view));
         };
-        for (PanelWidget *other : {second.get(), third.get()}) {
+        for (mirante::PanelWidget *other : {second.get(), third.get()}) {
             other->resize(1400, 400);
             other->show();
             QVERIFY(waitForWindowExposed(other));

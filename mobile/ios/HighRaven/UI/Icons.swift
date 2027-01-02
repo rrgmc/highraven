@@ -73,6 +73,8 @@ enum OwnIcon: String, CaseIterable {
 
     /// A sheet with a folded corner.
     case note = "M2.6,2.6H13.4V9.2L9.2,13.4H2.6ZM13.4,9.2H9.2V13.4"
+    /// A pencil: the title is mine.
+    case edit = "M2.6,13.4L3.4,10L10.8,2.6L13.4,5.2L6,12.6ZM9,4.4L11.6,7"
     /// A flag: a level or a switch whose own icon is not known here.
     case level = "M4,2.2V14M4,3H12.8L10.6,5.9L12.8,8.8H4"
 

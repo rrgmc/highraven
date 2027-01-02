@@ -50,6 +50,8 @@ final class FakeCollector {
 
     /// The levels and the switches.
     var attention: Reply = .text(200, FakeCollector.levels)
+    /// To a GET of the address of a title, which a collector that can rename a session knows for PUT alone.
+    var title: Reply = refusal(405, "method_not_allowed")
     /// Of names that no app knows.
     static let levels = """
         {"levels": [{"id": "usual", "name": "Usual", "default": true},
@@ -120,9 +122,10 @@ final class FakeCollector {
             return .text(200, now)
         case ("PUT", "/sessions/claude:1/archived"), ("PUT", "/sessions/claude:1/category"),
             ("PUT", "/sessions/claude:1/aside"), ("PUT", "/sessions/claude:1/attention"),
-            ("PUT", "/sessions/claude:1/switches"), ("PUT", "/looks"):
+            ("PUT", "/sessions/claude:1/switches"), ("PUT", "/sessions/claude:1/title"), ("PUT", "/looks"):
             changes.append("\(request.path.split(separator: "/").last ?? "") \(body.jsonText)")
             return changed
+        case ("GET", "/sessions/any/title"): return title
         case (_, "/sessions/claude:1"):
             return .text(200, #"{"id": "claude:1", "title": "One, asked for", "state": "working"}"#)
         case (_, "/sessions/claude:1/history"):

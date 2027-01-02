@@ -3,8 +3,8 @@
 // Copyright (c) 2026 Rangel Reale, MIT license: licenses/mirante-core.txt
 #include "ui/dashboard/DashboardsDialog.h"
 
-#include "dashboard/DashboardDialog.h"
-#include "dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardDialog.h"
+#include "mirante/dashboard/DashboardStore.h"
 #include "ui/dashboard/DashboardFiles.h"
 #include "ui/style/Icons.h"
 
@@ -18,7 +18,7 @@
 namespace highraven
 {
 
-DashboardsDialog::DashboardsDialog(DashboardStore &store, SessionLayouts *layouts,
+DashboardsDialog::DashboardsDialog(mirante::DashboardStore &store, SessionLayouts *layouts,
                                    std::function<bool(const QString &)> isOpen, QWidget *parent)
     : QDialog(parent),
       m_store(store),
@@ -61,7 +61,7 @@ DashboardsDialog::DashboardsDialog(DashboardStore &store, SessionLayouts *layout
     };
     add(tr("Open"), QStringLiteral("openButton"), true, open)->setDefault(true);
     add(tr("Edit..."), QStringLiteral("editButton"), true,
-        [this] { DashboardDialog::edit(m_store, selected(), this); });
+        [this] { mirante::DashboardDialog::edit(m_store, selected(), this); });
     add(tr("Duplicate"), QStringLiteral("duplicateButton"), true, [this] {
         if (const QString id = m_store.duplicate(selected()); !id.isEmpty())
             emit openRequested(id);
@@ -90,10 +90,10 @@ DashboardsDialog::DashboardsDialog(DashboardStore &store, SessionLayouts *layout
         for (QPushButton *button : std::as_const(m_forOne))
             button->setEnabled(m_list->currentItem());
     });
-    for (const auto change :
-         {&DashboardStore::added, &DashboardStore::removed, &DashboardStore::detailsChanged})
+    for (const auto change : {&mirante::DashboardStore::added, &mirante::DashboardStore::removed,
+                              &mirante::DashboardStore::detailsChanged})
         connect(&store, change, this, &DashboardsDialog::refresh);
-    connect(&store, &DashboardStore::orderChanged, this, &DashboardsDialog::refresh);
+    connect(&store, &mirante::DashboardStore::orderChanged, this, &DashboardsDialog::refresh);
     refresh();
     if (!m_list->currentItem())
         m_list->setCurrentRow(0);
@@ -115,12 +115,12 @@ void DashboardsDialog::refresh()
     const QString id = selected();
     const int row = m_list->currentRow();
     m_list->clear();
-    for (const Dashboard &dashboard : m_store.dashboards()) {
+    for (const mirante::Dashboard &dashboard : m_store.dashboards()) {
         auto *item = new QListWidgetItem(
             m_isOpen(dashboard.id) ? dashboard.name : tr("%1 (closed)").arg(dashboard.name),
             m_list);
         item->setData(Qt::UserRole, dashboard.id);
-        item->setIcon(icons::colorDot(QColor(dashboard.color)));
+        item->setIcon(mirante::icons::colorDot(QColor(dashboard.color)));
         if (dashboard.id == id)
             m_list->setCurrentItem(item);
     }
@@ -133,7 +133,7 @@ void DashboardsDialog::refresh()
 
 void DashboardsDialog::deleteSelected()
 {
-    const Dashboard *dashboard = m_store.find(selected());
+    const mirante::Dashboard *dashboard = m_store.find(selected());
     if (!dashboard)
         return;
     const QString id = dashboard->id;

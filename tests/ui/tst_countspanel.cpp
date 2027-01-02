@@ -239,7 +239,7 @@ private slots:
     void choosesTheView()
     {
         startCounts({{"group", QJsonArray{"project", "status"}}});
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         QMenu menu;
         panel->fillCellMenu(&menu);
         QVERIFY(actionOf(menu, "Large boxes")->isChecked());

@@ -1,7 +1,7 @@
 #include "dialogs/ConnectDialog.h"
 
 #include "dialogs/DialogParts.h"
-#include "look/PlainText.h"
+#include "mirante/look/PlainText.h"
 #include "paired/SecondaryRequest.h"
 
 #include <QCheckBox>
@@ -252,11 +252,11 @@ void ConnectDialog::showFound(const QList<CollectorPairer::Candidate> &candidate
                                      ? one.name
                                      : tr("%1, secondary of %2").arg(one.name, one.secondaryOf);
             auto *item = new QTreeWidgetItem(m_list, {name, state});
-            item->setToolTip(0, dialogs::plainToolTip(name));
+            item->setToolTip(0, mirante::plainToolTip(name));
             QStringList places;
             for (const HostPort &place : one.places)
                 places.append(place.toString());
-            item->setToolTip(1, dialogs::plainToolTip(places.join(u'\n')));
+            item->setToolTip(1, mirante::plainToolTip(places.join(u'\n')));
             // By its name too: a false answer can have the same fingerprint.
             if (one.id == before.id && one.name == before.name)
                 item->setSelected(true);

@@ -1,19 +1,23 @@
 #include "ui/panels/SessionDetailsPanel.h"
 
-#include "dashboard/panels/PanelDialog.h"
-#include "dashboard/panels/PanelLookForm.h"
-#include "look/MessageView.h"
-#include "look/SwitchBox.h"
+#include "mirante/dashboard/panels/PanelDialog.h"
+#include "mirante/dashboard/panels/PanelLookForm.h"
+#include "mirante/look/MessageView.h"
+#include "mirante/look/SwitchBox.h"
 #include "ui/data/PanelSettings.h"
+#include "ui/data/SessionListModel.h"
 #include "ui/panels/SessionListPanel.h"
 #include "ui/sessions/SessionView.h"
 #include "ui/sessions/SessionWindows.h"
 #include "ui/style/Icons.h"
+#include "ui/style/PinnedBar.h"
 
 #include <QAction>
 #include <QComboBox>
+#include <QDragEnterEvent>
 #include <QHBoxLayout>
 #include <QMenu>
+#include <QPainter>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -34,6 +38,33 @@ SessionView::TimelineOptions timelineOptions(const QJsonObject &settings)
             .mayBeBeside = settings.value(kTimelineBesideKey).toBool(true)};
 }
 
+// Says what a drop does. The mouse goes through it to the panel.
+class DropMark : public QWidget
+{
+public:
+    explicit DropMark(QWidget *parent) : QWidget(parent)
+    {
+        setObjectName(u"dropMark"_s);
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        hide();
+    }
+
+protected:
+    void paintEvent(QPaintEvent * /*event*/) override
+    {
+        QPainter painter(this);
+        QColor fill = palette().color(QPalette::Base);
+        fill.setAlphaF(0.85F);
+        painter.fillRect(rect(), fill);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setPen(QPen(palette().color(QPalette::Highlight), 2));
+        painter.drawRoundedRect(QRectF(rect()).adjusted(3, 3, -3, -3), 6, 6);
+        painter.setPen(palette().color(QPalette::Text));
+        painter.drawText(rect().adjusted(12, 12, -12, -12), Qt::AlignCenter | Qt::TextWordWrap,
+                         SessionDetailsPanel::tr("Drop to pin the session here"));
+    }
+};
+
 } // namespace
 
 SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget *parent)
@@ -44,6 +75,14 @@ SessionDetailsPanel::SessionDetailsPanel(const PanelServices &services, QWidget 
     m_column->setSpacing(0);
     // What the details need is not what the panel needs: see minimumSizeHint().
     m_column->setSizeConstraint(QLayout::SetNoConstraint);
+
+    m_pinnedBar =
+        new PinnedBar(tr("Pinned to this session"),
+                      tr("This panel keeps its session, whatever is selected in the lists."), this);
+    connect(m_pinnedBar, &PinnedBar::unpinned, this, [this] { setPinned(false); });
+    m_column->addWidget(m_pinnedBar);
+    m_dropMark = new DropMark(this);
+    setAcceptDrops(true);
 
     m_buttons = new QWidget(this);
     auto *row = new QHBoxLayout(m_buttons);
@@ -109,6 +148,52 @@ void SessionDetailsPanel::setPinned(bool isPinned)
     updateButtons();
 }
 
+void SessionDetailsPanel::pinTo(const QString &session)
+{
+    if (session == pinned())
+        return;
+    m_settings.insert(kPinnedKey, session);
+    emit settingsChanged();
+    showSelected();
+    if (session == this->session())
+        m_seen.begin(session); // who drops it here wants to read it
+}
+
+void SessionDetailsPanel::resizeEvent(QResizeEvent *event)
+{
+    mirante::PanelWidget::resizeEvent(event);
+    m_dropMark->setGeometry(rect());
+}
+
+void SessionDetailsPanel::dragEnterEvent(QDragEnterEvent *event)
+{
+    // One panel shows one session.
+    const QStringList sessions = SessionListModel::draggedSessions(event->mimeData());
+    if (sessions.size() != 1 || !m_services.data.find(sessions.first()))
+        return;
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    m_dropMark->setGeometry(rect());
+    m_dropMark->raise();
+    m_dropMark->show();
+}
+
+void SessionDetailsPanel::dragLeaveEvent(QDragLeaveEvent * /*event*/)
+{
+    m_dropMark->hide();
+}
+
+void SessionDetailsPanel::dropEvent(QDropEvent *event)
+{
+    m_dropMark->hide();
+    const QStringList sessions = SessionListModel::draggedSessions(event->mimeData());
+    if (sessions.size() != 1 || !m_services.data.find(sessions.first()))
+        return;
+    event->setDropAction(Qt::MoveAction);
+    event->accept();
+    pinTo(sessions.first());
+}
+
 QString SessionDetailsPanel::session() const
 {
     return m_view ? m_view->session() : QString();
@@ -122,17 +207,17 @@ void SessionDetailsPanel::setSettings(const QJsonObject &settings)
     follow();
 }
 
-void SessionDetailsPanel::setDashboardPanels(const QList<DashboardPanel> &panels)
+void SessionDetailsPanel::setDashboardPanels(const QList<mirante::DashboardPanel> &panels)
 {
     m_lists.clear();
-    for (const DashboardPanel &panel : panels) {
+    for (const mirante::DashboardPanel &panel : panels) {
         if (auto *list = qobject_cast<SessionListPanel *>(panel.widget))
             m_lists.append({panel.id, panel.name, list});
     }
     QStringList names;
     for (const List &list : std::as_const(m_lists))
         names << list.name;
-    names = toldApart(names);
+    names = mirante::toldApart(names);
     for (qsizetype i = 0; i < m_lists.size(); ++i)
         m_lists[i].name = names.at(i);
     follow();
@@ -194,7 +279,7 @@ void SessionDetailsPanel::putFirst(SessionListPanel *list)
 void SessionDetailsPanel::showEvent(QShowEvent *event)
 {
     showSelected();
-    PanelWidget::showEvent(event);
+    mirante::PanelWidget::showEvent(event);
 }
 
 void SessionDetailsPanel::showSelected()
@@ -226,6 +311,8 @@ void SessionDetailsPanel::showSelected()
 void SessionDetailsPanel::updateButtons()
 {
     m_windowButton->setEnabled(m_view);
+    // Also where the title bar with the pin is hidden.
+    m_pinnedBar->setVisible(isPinned());
     // One that is pinned can always be let go.
     m_pinButton->setEnabled(m_view || isPinned());
     m_pinButton->setChecked(isPinned());
@@ -250,7 +337,7 @@ void SessionDetailsPanel::showMessage()
     const QString shown = title + u'\n' + text;
     if (shown == m_shownMessage)
         return;
-    auto *message = new MessageView({}, title, text, this);
+    auto *message = new mirante::MessageView({}, title, text, this);
     message->setObjectName(u"emptyPanel"_s);
     setContent(message);
     m_view = nullptr;
@@ -271,7 +358,7 @@ void SessionDetailsPanel::setContent(QWidget *content)
 
 void SessionDetailsPanel::edit()
 {
-    PanelDialog dialog(look().value_or(PanelLook()), window());
+    mirante::PanelDialog dialog(look().value_or(mirante::PanelLook()), window());
     auto *choice = new QComboBox;
     choice->setObjectName(u"sessionList"_s);
     choice->addItem(tr("All session lists"), QString());
@@ -284,7 +371,7 @@ void SessionDetailsPanel::edit()
                           "lists, the session that was selected last shows."));
     dialog.form()->addRow(tr("Session list"), choice);
     const auto addSwitch = [&dialog](const QString &text, const QString &name, bool isOn) {
-        auto *box = new SwitchBox(text, dialog.form());
+        auto *box = new mirante::SwitchBox(text, dialog.form());
         box->setObjectName(name);
         box->setChecked(isOn);
         dialog.form()->addRow(box);

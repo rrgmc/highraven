@@ -1,8 +1,8 @@
 // The panel with the details of the session that is selected in the session lists of its dashboard.
 #include "InMemoryPanels.h"
-#include "dashboard/DashboardPage.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/panels/PanelDialog.h"
+#include "mirante/dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/panels/PanelDialog.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
 #include "ui/panels/SessionDetailsPanel.h"
@@ -12,9 +12,11 @@
 
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDragEnterEvent>
 #include <QJsonArray>
 #include <QLabel>
 #include <QMenu>
+#include <QMimeData>
 #include <QScrollArea>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -30,7 +32,7 @@ class DetailsPanelTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init()
     {
@@ -141,7 +143,7 @@ private slots:
     {
         const QString id = add({cell("a"), cell("d", {}, "details")});
         click("Shop", {}, "a");
-        LayoutNode more = *window->store().layout(id);
+        mirante::LayoutNode more = *window->store().layout(id);
         more.children.insert(more.children.begin(), cell("b"));
         more.sizes.assign(3, 1.0);
         window->store().setLayout(id, more);
@@ -186,7 +188,7 @@ private slots:
 
     void choosesOneList()
     {
-        LayoutNode named = cell("c");
+        mirante::LayoutNode named = cell("c");
         named.panel->title = "Mine";
         const QString id = add({cell("a"), cell("b"), named, cell("d", {}, "details")});
         click("Shop", {}, "a");
@@ -208,7 +210,7 @@ private slots:
         QVERIFY(says("No session selected"));
 
         choose(3, 0);
-        const Panel *panel = layout::findPanel(*window->store().layout(id), "d");
+        const mirante::Panel *panel = mirante::layout::findPanel(*window->store().layout(id), "d");
         QVERIFY(!panel->settings.contains("list"));
         QVERIFY(!details()->session().isEmpty());
         click("Shop", {}, "b");
@@ -221,7 +223,7 @@ private slots:
         const QString id = add({cell("a"), cell("b"), cell("d", {{"list", "a"}}, "details")});
         click("Site", {}, "b");
         QCOMPARE(details()->session(), QString());
-        LayoutNode less = *window->store().layout(id);
+        mirante::LayoutNode less = *window->store().layout(id);
         less.children.erase(less.children.begin());
         less.sizes.assign(2, 1.0);
         window->store().setLayout(id, less);
@@ -289,7 +291,7 @@ private slots:
             return details()->findChild<QScrollArea *>("sessionInfo")->isAncestorOf(timeline());
         };
         const auto settings = [&] {
-            return layout::findPanel(*window->store().layout(id), "d")->settings;
+            return mirante::layout::findPanel(*window->store().layout(id), "d")->settings;
         };
         QTRY_VERIFY(timeline()->model()->rowCount() > 0);
         QVERIFY(details()->width() > 1000);
@@ -369,6 +371,66 @@ private slots:
         QTRY_COMPARE(pinOf(id, "d"), QString());
     }
 
+    void saysThatItIsPinned()
+    {
+        add({cell("a"), cell("d", {}, "details")});
+        const auto *bar = details()->findChild<QWidget *>("pinnedBar");
+        click("Shop");
+        QVERIFY(!bar->isVisible());
+        details()->setPinned(true);
+        QVERIFY(bar->isVisible());
+        click("Site");
+        QVERIFY(bar->isVisible());
+        details()->findChild<QAbstractButton *>("unpinSession")->click();
+        QVERIFY(!bar->isVisible());
+        QVERIFY(!details()->isPinned());
+        QCOMPARE(details()->session(), site->key());
+    }
+
+    void aDropPinsTheSession()
+    {
+        const QString id = add({cell("a"), cell("d", {}, "details")});
+        QVERIFY(view()->dragEnabled());
+        const auto *mark = details()->findChild<QWidget *>("dropMark");
+        const auto enter = [this](const QMimeData *mime) {
+            QDragEnterEvent event(QPoint(20, 20), Qt::MoveAction, mime, Qt::LeftButton,
+                                  Qt::NoModifier);
+            event.ignore();
+            QApplication::sendEvent(details(), &event);
+            return event.isAccepted();
+        };
+        const auto dragged = [this](const QModelIndexList &rows) {
+            return std::unique_ptr<QMimeData>(view()->model()->mimeData(rows));
+        };
+        // Several have no place in it, and nor has what is no session.
+        const auto both = dragged({indexOf(view(), "Shop"), indexOf(view(), "Site")});
+        QVERIFY(!enter(both.get()));
+        const QMimeData other;
+        QVERIFY(!enter(&other));
+        QVERIFY(!mark->isVisible());
+
+        const auto one = dragged({indexOf(view(), "Site")});
+        QVERIFY(enter(one.get()));
+        QVERIFY(mark->isVisible());
+        QDragLeaveEvent leave;
+        QApplication::sendEvent(details(), &leave);
+        QVERIFY(!mark->isVisible());
+
+        click("Shop");
+        QVERIFY(enter(one.get()));
+        QDropEvent drop(QPointF(20, 20), Qt::MoveAction, one.get(), Qt::LeftButton, Qt::NoModifier);
+        QApplication::sendEvent(details(), &drop);
+        QVERIFY(drop.isAccepted());
+        QVERIFY(!mark->isVisible());
+        QVERIFY(details()->isPinned());
+        QCOMPARE(details()->session(), site->key());
+        QTRY_COMPARE(pinOf(id, "d"), site->key());
+
+        // Without the panel a session can go nowhere.
+        window->store().setLayout(id, cell("a"));
+        QTRY_VERIFY(!view()->dragEnabled());
+    }
+
     void pinsFromTheMenu()
     {
         add({cell("a"), cell("d", {}, "details")});
@@ -417,24 +479,24 @@ private slots:
     {
         const QString id = add({cell("a"), cell("b"), cell("d", {{"list", "b"}}, "details")});
         const QString copy = window->store().duplicate(id);
-        const LayoutNode &made = *window->store().layout(copy);
-        const Panel &list = *made.children[1].panel;
+        const mirante::LayoutNode &made = *window->store().layout(copy);
+        const mirante::Panel &list = *made.children[1].panel;
         QVERIFY(list.id != "b");
         QCOMPARE(made.children[2].panel->settings.value("list").toString(), list.id);
     }
 
 private:
-    static LayoutNode cell(const QString &id, const QJsonObject &settings = {},
-                           const QString &type = "sessions")
+    static mirante::LayoutNode cell(const QString &id, const QJsonObject &settings = {},
+                                    const QString &type = "sessions")
     {
-        LayoutNode node;
-        node.panel = Panel{id, type, QString(), settings};
+        mirante::LayoutNode node;
+        node.panel = mirante::Panel{id, type, QString(), settings};
         return node;
     }
-    static LayoutNode tabs(const std::vector<LayoutNode> &cells)
+    static mirante::LayoutNode tabs(const std::vector<mirante::LayoutNode> &cells)
     {
-        LayoutNode node;
-        node.kind = LayoutNode::Kind::Tabs;
+        mirante::LayoutNode node;
+        node.kind = mirante::LayoutNode::Kind::Tabs;
         node.children = cells;
         node.titles = {"One", "Two"};
         return node;
@@ -442,15 +504,15 @@ private:
     // One of the tabs that are the second part of the dashboard.
     void bringToFront(const QString &dashboard, int tab) const
     {
-        LayoutNode turned = *window->store().layout(dashboard);
+        mirante::LayoutNode turned = *window->store().layout(dashboard);
         turned.children[1].current = tab;
         window->store().setLayout(dashboard, turned);
     }
-    QString add(const std::vector<LayoutNode> &cells)
+    QString add(const std::vector<mirante::LayoutNode> &cells)
     {
-        Dashboard dashboard;
+        mirante::Dashboard dashboard;
         dashboard.name = "Work";
-        dashboard.layout.kind = LayoutNode::Kind::Split;
+        dashboard.layout.kind = mirante::LayoutNode::Kind::Split;
         dashboard.layout.children = cells;
         dashboard.layout.sizes.assign(cells.size(), 1.0);
         const QString id = window->store().add(dashboard);
@@ -460,12 +522,13 @@ private:
     }
     QString linkOf(const QString &dashboard, const QString &panel) const
     {
-        const Panel *found = layout::findPanel(*window->store().layout(dashboard), panel);
+        const mirante::Panel *found =
+            mirante::layout::findPanel(*window->store().layout(dashboard), panel);
         return found ? found->settings.value("list").toString() : QString();
     }
-    DashboardPage *page() const
+    mirante::DashboardPage *page() const
     {
-        for (DashboardPage *page : window->findChildren<DashboardPage *>()) {
+        for (mirante::DashboardPage *page : window->findChildren<mirante::DashboardPage *>()) {
             if (page->isVisible())
                 return page;
         }
@@ -476,10 +539,11 @@ private:
     SessionListPanel *list(const QString &id = {}) const
     {
         QStringList ids;
-        layout::forEachPanel(*window->store().layout(m_dashboard), [&ids](const Panel &panel) {
-            if (panel.type == "sessions")
-                ids << panel.id;
-        });
+        mirante::layout::forEachPanel(*window->store().layout(m_dashboard),
+                                      [&ids](const mirante::Panel &panel) {
+                                          if (panel.type == "sessions")
+                                              ids << panel.id;
+                                      });
         QList<SessionListPanel *> lists = page()->findChildren<SessionListPanel *>();
         std::ranges::sort(lists, {}, [this](const SessionListPanel *panel) {
             return panel->mapTo(page(), QPoint()).x();
@@ -515,7 +579,7 @@ private:
     }
     QString pinOf(const QString &dashboard, const QString &panel) const
     {
-        return layout::findPanel(*window->store().layout(dashboard), panel)
+        return mirante::layout::findPanel(*window->store().layout(dashboard), panel)
             ->settings.value("pinned")
             .toString();
     }

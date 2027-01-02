@@ -1,0 +1,2 @@
+- windows: `task clang-check`, whose script changed.
+- sanitizers: `mirante_look` and `mirante_dashboard` get them from `highraven_sanitize()` (`cmake/HighRavenTargets.cmake`), which is new.

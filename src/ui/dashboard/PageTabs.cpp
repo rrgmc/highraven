@@ -1,6 +1,6 @@
 #include "ui/dashboard/PageTabs.h"
 
-#include "dashboard/DashboardTabBar.h"
+#include "mirante/dashboard/DashboardTabBar.h"
 
 #include <QMenu>
 #include <QStackedWidget>
@@ -10,10 +10,10 @@
 namespace highraven
 {
 
-PageTabs::PageTabs(DashboardTabBar *tabs, QStackedWidget *stack, QObject *parent)
+PageTabs::PageTabs(mirante::DashboardTabBar *tabs, QStackedWidget *stack, QObject *parent)
     : QObject(parent), m_tabs(tabs), m_stack(stack)
 {
-    connect(tabs, &DashboardTabBar::pageMenuWanted, this, [this](int index, QMenu *menu) {
+    connect(tabs, &mirante::DashboardTabBar::pageMenuWanted, this, [this](int index, QMenu *menu) {
         if (const QWidget *shown = page(m_tabs->pageAt(index)))
             menu->addActions(shown->actions());
     });

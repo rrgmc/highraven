@@ -1,6 +1,6 @@
 #include "ui/rows/SessionDelegate.h"
 
-#include "look/Colors.h"
+#include "mirante/look/Colors.h"
 #include "ui/data/NoticeMarks.h"
 #include "ui/data/Texts.h"
 #include "ui/rows/BusyMotion.h"
@@ -551,28 +551,29 @@ RowDrawing SessionDelegate::arrange(const QModelIndex &index, int width, int vie
     if (!row)
         return drawing;
     const QColor base = style.palette().color(QPalette::Base);
-    const bool isDark = colors::isDark(style.palette());
+    const bool isDark = mirante::colors::isDark(style.palette());
     if (row->isGroup) {
         arrangeGroup(drawing, *row, width, style);
         if (const QColor tint = tintOf(*row); tint.isValid()) {
-            drawing.fill = colors::mix(base, tint, isDark ? 0.24 : 0.16);
+            drawing.fill = mirante::colors::mix(base, tint, isDark ? 0.24 : 0.16);
             drawing.edge = tint;
         }
         return drawing;
     }
     arrangeSession(drawing, *row, width, viewWidth, style);
     if (m_model.rowsLook().stripes && isStriped(index.row()))
-        drawing.fill = colors::mix(base, style.palette().color(QPalette::Text),
-                                   rowcolors::stripeShade(isDark));
+        drawing.fill = mirante::colors::mix(base, style.palette().color(QPalette::Text),
+                                            rowcolors::stripeShade(isDark));
     if (const Highlight highlight = highlightOf(*row); highlight.strength > 0) {
-        const QColor full = colors::mix(base, kLatest, isDark ? 0.09 : 0.06);
+        const QColor full = mirante::colors::mix(base, kLatest, isDark ? 0.09 : 0.06);
         const QColor without = drawing.fill.isValid() ? drawing.fill : base;
-        drawing.fill = colors::mix(without, full, highlight.strength);
+        drawing.fill = mirante::colors::mix(without, full, highlight.strength);
         drawing.lasts = highlight.lasts;
     }
     // Before the others: it is what I look for.
     if (m_model.rowsLook().edges && row->session->session.surelyNeedsMe()) {
-        drawing.fill = colors::mix(base, rowcolors::attention, rowcolors::attentionShade(isDark));
+        drawing.fill =
+            mirante::colors::mix(base, rowcolors::attention, rowcolors::attentionShade(isDark));
         drawing.lasts = 0ms;
     }
     // The bell goes by itself. Without a collector the time stands still.

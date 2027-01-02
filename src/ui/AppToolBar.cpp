@@ -1,8 +1,8 @@
 #include "ui/AppToolBar.h"
 
-#include "dashboard/DashboardDisplay.h"
-#include "look/AppStyle.h"
-#include "look/FrameColor.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/look/AppStyle.h"
+#include "mirante/look/FrameColor.h"
 #include "ui/CollectorCommands.h"
 #include "ui/UsagePopup.h"
 #include "ui/data/CollectorData.h"
@@ -54,13 +54,13 @@ int commandWidth(const QToolButton &button, bool hasName)
     option.initFrom(&button);
     option.features = QStyleOptionToolButton::None;
     option.subControls = QStyle::SC_ToolButton;
-    return AppStyle::toolButtonWidth(button, option, hasName);
+    return mirante::AppStyle::toolButtonWidth(button, option, hasName);
 }
 
 } // namespace
 
-AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry,
-                       DashboardDisplay &display, QMainWindow *window, ToolBarLook look)
+AppToolBar::AppToolBar(CollectorData &data, const mirante::PanelRegistry &registry,
+                       mirante::DashboardDisplay &display, QMainWindow *window, ToolBarLook look)
     : QToolBar(tr("Toolbar"), window),
       m_data(data),
       m_registry(registry),
@@ -148,7 +148,8 @@ AppToolBar::AppToolBar(CollectorData &data, const PanelRegistry &registry,
     showHideTitleBars();
     connect(m_hideTitleBars, &QAction::triggered, this,
             [this](bool on) { m_display.setHidesTitleBars(on); });
-    connect(&display, &DashboardDisplay::hidesTitleBarsChanged, m_hideTitleBars, showHideTitleBars);
+    connect(&display, &mirante::DashboardDisplay::hidesTitleBarsChanged, m_hideTitleBars,
+            showHideTitleBars);
 
     m_end = addSeparator();
     m_filters = new QuickFilters(data, look, this);
@@ -227,7 +228,7 @@ void AppToolBar::insert(QAction *before, QAction *action)
     if (m_look == ToolBarLook::IconsOnly)
         return; // the title bar's buttons are the system's
     if (auto *button = qobject_cast<QToolButton *>(widgetForAction(action)))
-        AppStyle::setRaised(button);
+        mirante::AppStyle::setRaised(button);
 }
 
 QSize AppToolBar::sizeHint() const
@@ -336,11 +337,11 @@ void AppToolBar::setFieldColor(const QColor &color)
         m_searchIcon->setIcon(icon);
         return;
     }
-    QPalette palette = framecolor::palette(QApplication::palette(), color);
+    QPalette palette = mirante::framecolor::palette(QApplication::palette(), color);
     palette.setColor(QPalette::Base, color);
     m_field->setPalette(palette);
     m_searchIcon->setIcon(
-        framecolor::readableIcon(icon, QSize(16, 16), devicePixelRatioF(), palette));
+        mirante::framecolor::readableIcon(icon, QSize(16, 16), devicePixelRatioF(), palette));
 }
 
 void AppToolBar::showUsage()

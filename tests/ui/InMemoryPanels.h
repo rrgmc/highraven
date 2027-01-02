@@ -2,8 +2,8 @@
 
 #include "../collector/TestBoard.h"
 #include "PanelTestHelpers.h"
-#include "dashboard/panels/PanelRegistry.h"
-#include "look/AppStyle.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
+#include "mirante/look/AppStyle.h"
 #include "protocol/Json.h"
 #include "support/Wait.h"
 #include "ui/data/CollectorChoice.h"
@@ -658,6 +658,14 @@ private:
             board.setSessionCategory(*id, category);
             return noContent();
         }
+        if (const auto id = between(path, kSessions, "/title"_L1); id && method == "PUT") {
+            const QJsonValue title = body.value("title"_L1);
+            if (title.isNull())
+                board.restoreTitle(*id);
+            else
+                board.setTitle(*id, title.toString());
+            return noContent();
+        }
         if (const auto id = between(path, kSessions, ""_L1); id && method == "GET")
             return {.status = 200, .json = board.session(*id).toJson(), .error = {}};
         return {.status = 404, .json = {}, .error = u"there is nothing at this path"_s};
@@ -741,9 +749,10 @@ struct InMemoryPanels {
         client().addBoard(place, *board, copiedFrom);
     }
 
-    std::unique_ptr<PanelWidget> make(const QString &type, const QJsonObject &settings = {})
+    std::unique_ptr<mirante::PanelWidget> make(const QString &type,
+                                               const QJsonObject &settings = {})
     {
-        std::unique_ptr<PanelWidget> panel(registry.type(type).createWidget(nullptr));
+        std::unique_ptr<mirante::PanelWidget> panel(registry.type(type).createWidget(nullptr));
         panel->setSettings(settings);
         return panel;
     }
@@ -757,7 +766,7 @@ private:
 
 public:
     SessionWindows windows;
-    PanelRegistry registry;
+    mirante::PanelRegistry registry;
 
 private:
     std::unique_ptr<CollectorClient> makeClient(const Config &config)

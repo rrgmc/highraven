@@ -1,7 +1,7 @@
 #include "ui/rows/RowDelegate.h"
 
-#include "look/Colors.h"
-#include "look/PlainText.h"
+#include "mirante/look/Colors.h"
+#include "mirante/look/PlainText.h"
 
 #include <QAbstractItemView>
 #include <QHelpEvent>
@@ -39,18 +39,19 @@ void RowDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option,
     // Pale fills, so that the colors in the row stay readable on them.
     QColor fill = drawing.fill.isValid() ? drawing.fill
                   : drawing.isHeading
-                      ? colors::mix(base, text, rowcolors::headingShade(colors::isDark(palette)))
+                      ? mirante::colors::mix(
+                            base, text, rowcolors::headingShade(mirante::colors::isDark(palette)))
                       : base;
     if (option.state & QStyle::State_Selected) {
         // Over what is there, so that a colored group is still told by its color.
-        fill = colors::mix(drawing.fill.isValid() ? fill : base,
-                           palette.color(QPalette::Active, QPalette::Highlight),
-                           option.state & QStyle::State_Active ? 0.24 : 0.14);
+        fill = mirante::colors::mix(drawing.fill.isValid() ? fill : base,
+                                    palette.color(QPalette::Active, QPalette::Highlight),
+                                    option.state & QStyle::State_Active ? 0.24 : 0.14);
     } else if (option.state & QStyle::State_MouseOver) {
-        fill = colors::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
+        fill = mirante::colors::mix(fill, text, drawing.isHeading ? 0.037 : 0.03);
     }
     if (const QColor flash = m_flash ? m_flash(index) : QColor(); flash.isValid())
-        fill = colors::mix(fill, QColor(flash.rgb()), flash.alphaF());
+        fill = mirante::colors::mix(fill, QColor(flash.rgb()), flash.alphaF());
     drawing.fill = fill;
     paintUnderRow(*painter, drawing, rect, style);
     paintRow(*painter, drawing, rect.topLeft(), style);
@@ -79,7 +80,7 @@ bool RowDelegate::helpEvent(QHelpEvent *event, QAbstractItemView *view,
         return QStyledItemDelegate::helpEvent(event, view, option, index);
     const auto part = partAt(index, option.rect, event->pos(), *view);
     if (part && !part->toolTip.isEmpty())
-        QToolTip::showText(event->globalPos(), dialogs::plainToolTip(part->toolTip),
+        QToolTip::showText(event->globalPos(), mirante::plainToolTip(part->toolTip),
                            view->viewport(), part->rect.translated(option.rect.topLeft()));
     else
         QToolTip::hideText();

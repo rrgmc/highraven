@@ -1,9 +1,9 @@
 // A click on a notification: to the session's row in a list of the dashboards in sight, and to its
 // details window when none of them has it.
 #include "InMemoryPanels.h"
-#include "dashboard/DashboardPage.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/layout/LayoutView.h"
+#include "mirante/dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/layout/LayoutView.h"
 #include "samples/SampleSessions.h"
 #include "ui/MainWindow.h"
 #include "ui/dashboard/DetachedWindow.h"
@@ -25,7 +25,7 @@ class SelectSessionTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init()
     {
@@ -146,8 +146,8 @@ private slots:
         QFETCH(bool, isListed);
         live->board().apply({shop->ask(live->now() - 3min, "Merge?")});
         live->board().tick();
-        LayoutNode split;
-        split.kind = LayoutNode::Kind::Split;
+        mirante::LayoutNode split;
+        split.kind = mirante::LayoutNode::Kind::Split;
         split.children = {cell("a", only(isListed ? "example/shop" : "example/site")),
                           cell("b", {}, type)};
         split.sizes = {0.5, 0.5};
@@ -177,8 +177,8 @@ private slots:
     void hiddenAndClosed()
     {
         QJsonObject closed{{"collapsed", QJsonArray{"project=example/shop"}}};
-        LayoutNode tabs;
-        tabs.kind = LayoutNode::Kind::Tabs;
+        mirante::LayoutNode tabs;
+        tabs.kind = mirante::LayoutNode::Kind::Tabs;
         tabs.children = {cell("a", {}, "activity"), cell("b", closed)};
         tabs.titles = {"One", "Two"};
         window->openDashboard(add(tabs));
@@ -240,45 +240,45 @@ private:
     {
         return {{"filter", QJsonObject{{"status", QJsonObject{{how, QJsonArray{"ended"}}}}}}};
     }
-    static LayoutNode withEndedBehind()
+    static mirante::LayoutNode withEndedBehind()
     {
-        LayoutNode split;
-        split.kind = LayoutNode::Kind::Split;
+        mirante::LayoutNode split;
+        split.kind = mirante::LayoutNode::Kind::Split;
         split.children = {cell("feed", {}, "activity"), cell("ended", state("include"))};
         split.sizes = {0.5, 0.5};
-        LayoutNode tabs;
-        tabs.kind = LayoutNode::Kind::Tabs;
+        mirante::LayoutNode tabs;
+        tabs.kind = mirante::LayoutNode::Kind::Tabs;
         tabs.children = {cell("hours", {}, "hours"), split};
         tabs.titles = {"One", "Two"};
-        LayoutNode all;
-        all.kind = LayoutNode::Kind::Split;
+        mirante::LayoutNode all;
+        all.kind = mirante::LayoutNode::Kind::Split;
         all.children = {cell("open", state("exclude")), tabs};
         all.sizes = {0.5, 0.5};
         return all;
     }
-    static LayoutNode cell(const QString &id, const QJsonObject &settings = {},
-                           const QString &type = "sessions")
+    static mirante::LayoutNode cell(const QString &id, const QJsonObject &settings = {},
+                                    const QString &type = "sessions")
     {
-        LayoutNode node;
-        Panel panel;
+        mirante::LayoutNode node;
+        mirante::Panel panel;
         panel.id = id;
         panel.type = type;
         panel.settings = settings;
         node.panel = panel;
         return node;
     }
-    QString add(const LayoutNode &layout)
+    QString add(const mirante::LayoutNode &layout)
     {
-        Dashboard dashboard;
+        mirante::Dashboard dashboard;
         dashboard.name = "Work";
         dashboard.layout = layout;
         const QString id = window->store().add(dashboard);
         window->openDashboard(id);
         return id;
     }
-    DashboardPage *page() const
+    mirante::DashboardPage *page() const
     {
-        for (DashboardPage *page : window->findChildren<DashboardPage *>()) {
+        for (mirante::DashboardPage *page : window->findChildren<mirante::DashboardPage *>()) {
             if (page->isVisible())
                 return page;
         }

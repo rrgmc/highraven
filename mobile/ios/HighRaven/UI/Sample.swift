@@ -19,7 +19,7 @@
         case usage, usageNone, usageForm
         case tokenTrouble
         case details, tests, progress, turnFailed, merged, archived, gone, elsewhere, notThere, bright
-        case onHold, byAttention, note, noteEnded
+        case onHold, byAttention, note, noteEnded, rename
         case archiving, undo, refusedChange, categories, pills, pill, icons
         case paused, boardPaused, notPaired, noAnswer, notAllowed, removed, moved
         case collectors, pair, cameraRefused, offer, connecting, compare, confirmed, localNetwork, failed, paired
@@ -253,6 +253,7 @@
             case .note: menu(.note, of: "claude:draft")
             // Of one that has the default level by now.
             case .noteEnded: menu(.note)
+            case .rename: menu(.title, of: "claude:links")
             case .archiving: changing(.archive(true)) { _ in try? await Task.sleep(for: .seconds(3600)) }
             case .undo: changing(.archive(true)) { $0.state.data.sessions.removeAll { $0.id == Self.changed } }
             case .refusedChange: changing(.setCategory(2), .refused)

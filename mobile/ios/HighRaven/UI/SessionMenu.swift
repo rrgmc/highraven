@@ -44,6 +44,7 @@ struct SessionMenuItems: View {
                         }
                     }
                 }
+                TitleItems(session: session, parts: parts)
                 Button {
                     parts.menu.open(.categories, for: session)
                 } label: {
@@ -91,6 +92,7 @@ struct WithSessionMenu: ViewModifier {
                         }
                         AttentionActions(session: session, parts: parts)
                         Button(session.archiveText) { parts.marks.change(session, .archive(!session.isArchived)) }
+                        TitleActions(session: session, parts: parts)
                         Button("Category…") { parts.menu.open(.categories, for: session) }
                         if offer.hasPills(session) {
                             Button("Customize Pills…") { parts.menu.open(.pills, for: session) }

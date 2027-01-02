@@ -1,6 +1,7 @@
 #include "ui/panels/SessionListPanel.h"
 
 #include "ui/data/Texts.h"
+#include "ui/panels/SessionDetailsPanel.h"
 #include "ui/rows/FieldPills.h"
 #include "ui/rows/RowListView.h"
 #include "ui/rows/SessionColumnView.h"
@@ -34,7 +35,8 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
     m_view->setAccessibleName(tr("Sessions"));
     m_view->setSelectionMode(QAbstractItemView::ExtendedSelection);
     m_view->setContextMenuPolicy(Qt::CustomContextMenu);
-    // Onto the group of another category. The model says where a session can go.
+    // Onto the group of another category. The model says where a session can go. updateDragging()
+    // says whether one can be dragged at all.
     m_view->setDragDropMode(QAbstractItemView::DragDrop);
     m_view->setDefaultDropAction(Qt::MoveAction);
     m_view->setDragDropOverwriteMode(true); // onto a row, not between two
@@ -70,7 +72,7 @@ SessionListPanel::SessionListPanel(const PanelServices &services, QWidget *paren
         takeSelection();
         m_areRowsChanging = false;
     });
-    connect(m_model, &SessionListModel::countsChanged, this, &PanelWidget::countsChanged);
+    connect(m_model, &SessionListModel::countsChanged, this, &mirante::PanelWidget::countsChanged);
     connect(m_model, &RowModel::updated, this, &SessionListPanel::updateState);
     // The ages go on in the rows that are in sight, and stand still without a collector.
     connect(&services.data, &CollectorData::clockTicked, m_view, &RowListView::showTimeAgain);
@@ -182,6 +184,24 @@ void SessionListPanel::setSettings(const QJsonObject &settings)
     placeGroups();
     repaintRows(); // the colors are in no row
     takeFilter();
+    updateDragging();
+}
+
+void SessionListPanel::setDashboardPanels(const QList<mirante::DashboardPanel> &panels)
+{
+    DataPanel::setDashboardPanels(panels);
+    m_hasDetailsPanel = std::ranges::any_of(panels, [](const mirante::DashboardPanel &panel) {
+        return qobject_cast<SessionDetailsPanel *>(panel.widget) != nullptr;
+    });
+    updateDragging();
+}
+
+void SessionListPanel::updateDragging()
+{
+    const bool canDrag = m_hasDetailsPanel || m_model->hasCategoryGroups();
+    m_view->setDragEnabled(canDrag); // a new column takes it from there
+    for (SessionColumnView *view : m_columns->columns())
+        view->setDragEnabled(canDrag);
 }
 
 QString SessionListPanel::counts() const
@@ -356,9 +376,11 @@ void SessionListPanel::fillMenu(QMenu *menu, const QModelIndex &index)
                 tr("Details..."), this, [this, id = session.id] { services().windows.open(id); });
             menu->setDefaultAction(details);
             SessionCommands::addOpen(menu, collector(), session);
+            SessionCommands::addProjectPages(menu, collector(), session);
             SessionCommands::addLinks(menu, session);
             menu->addSeparator();
         }
+        SessionCommands::addTitle(menu, collector(), sessions);
         SessionCommands::addCategory(menu, collector(), sessions);
         if (sessions.size() == 1)
             SessionCommands::addProjectCategory(menu, collector(),

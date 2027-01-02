@@ -1,6 +1,6 @@
 #include "ui/sessions/ComputersSettingsDialog.h"
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 
 #include <QComboBox>
 
@@ -11,7 +11,7 @@ using namespace Qt::StringLiterals;
 
 ComputersSettingsDialog::ComputersSettingsDialog(const CollectorData &collector,
                                                  const ComputersSettings &settings, QWidget *parent,
-                                                 const std::optional<PanelLook> &look,
+                                                 const std::optional<mirante::PanelLook> &look,
                                                  const FilterAround &around)
     : PlainSettingsDialog(
           collector, settings.filter, settings.usesDashboardFilter, parent, look, around,

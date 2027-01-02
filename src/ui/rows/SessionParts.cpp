@@ -1391,7 +1391,8 @@ void SessionParts::addNotice(RowLine &line, const Notice &notice)
 
 int SessionParts::attentionWidth(const RowLine &line, const Session &session)
 {
-    const int icons = (session.attention ? 1 : 0) + int(session.switches.size());
+    const int icons =
+        (session.isRenamed ? 1 : 0) + (session.attention ? 1 : 0) + int(session.switches.size());
     return icons * (line.iconSize() + RowLine::kGap);
 }
 
@@ -1420,6 +1421,16 @@ void SessionParts::addAttention(RowLine &line, const Session &session,
                 said->toolTip = toolTip;
         }
     };
+    if (session.isRenamed) {
+        const QString text = texts::renamed(session);
+        if (RowPart *icon = line.icon(icons::Icon::Edit, Look::SmallDim))
+            icon->toolTip = text;
+        // Half of the line at most, as what follows says more of the session now.
+        if (look == Attention::InWords) {
+            if (RowPart *said = line.text(text, Look::SmallDim, line.room() / 2))
+                said->toolTip = text;
+        }
+    }
     // In words, the switches keep their room beside a long note.
     int beside = 0;
     for (const QString &id : session.switches)

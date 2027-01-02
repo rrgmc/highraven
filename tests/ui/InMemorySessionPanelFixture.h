@@ -14,7 +14,7 @@ class InMemorySessionPanelFixture : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init() { setUp({}); }
 
@@ -96,7 +96,7 @@ protected:
     std::unique_ptr<Script> one;
     std::unique_ptr<Script> two;
     std::unique_ptr<Script> three;
-    std::unique_ptr<PanelWidget> panel;
+    std::unique_ptr<mirante::PanelWidget> panel;
 };
 
 } // namespace highraven::testing

@@ -19,11 +19,15 @@ class QStackedWidget;
 class QToolButton;
 class QVBoxLayout;
 
+namespace mirante
+{
+class Card;
+class Hairline;
+} // namespace mirante
+
 namespace highraven
 {
 
-class Card;
-class Hairline;
 class NoteBar;
 class TimelineModel;
 class PartsWidget;
@@ -76,7 +80,7 @@ private:
     QWidget *makeHeader();
     QWidget *makeInfo();
     QWidget *makeTimeline();
-    Section addSection(QVBoxLayout *column, const QString &heading, Card *card);
+    Section addSection(QVBoxLayout *column, const QString &heading, mirante::Card *card);
 
     void setTitle(const QString &title);
     bool isBusy() const; // and followed, so that it is still true
@@ -160,7 +164,7 @@ private:
     QList<QLabel *> m_tokenTotals; // input, cache writes, cache reads, output
     QList<QLabel *> m_times;       // working, waiting, idle
     PartsWidget *m_timesBar = nullptr;
-    Hairline *m_daysLine = nullptr;
+    mirante::Hairline *m_daysLine = nullptr;
     QGridLayout *m_days = nullptr;
     QFormLayout *m_facts = nullptr;
     PartsWidget *m_repos = nullptr;

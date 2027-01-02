@@ -85,7 +85,13 @@ const QStringList &statements()
         // whether the primary has not taken it yet.
         "    seen_at         TEXT NOT NULL DEFAULT '',"
         "    seen_changed    INTEGER NOT NULL DEFAULT 0,"
-        "    seen_unsent     INTEGER NOT NULL DEFAULT 0"
+        "    seen_unsent     INTEGER NOT NULL DEFAULT 0,"
+        // The title that I gave it (docs/collector.md, "My own titles"); empty for the agent's. A
+        // mark as well, also when I took it back: then title_at says when.
+        "    title           TEXT NOT NULL DEFAULT '',"
+        "    title_at        TEXT NOT NULL DEFAULT '',"
+        "    title_changed   INTEGER NOT NULL DEFAULT 0,"
+        "    title_unsent    INTEGER NOT NULL DEFAULT 0"
         ")"_s,
         u"CREATE TABLE events ("
         "    number     INTEGER PRIMARY KEY,"
@@ -280,6 +286,11 @@ QStringList stepsTo(int version)
                 u"UPDATE sessions SET seen_until = NULL"_s};
     case 22:
         return {checkRuns()};
+    case 23:
+        return {u"ALTER TABLE sessions ADD COLUMN title TEXT NOT NULL DEFAULT ''"_s,
+                u"ALTER TABLE sessions ADD COLUMN title_at TEXT NOT NULL DEFAULT ''"_s,
+                u"ALTER TABLE sessions ADD COLUMN title_changed INTEGER NOT NULL DEFAULT 0"_s,
+                u"ALTER TABLE sessions ADD COLUMN title_unsent INTEGER NOT NULL DEFAULT 0"_s};
     default:
         return {};
     }

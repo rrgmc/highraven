@@ -182,13 +182,20 @@ private struct Header: View {
                 if session.isSetAside {
                     Badge(Texts.state(session), session.isLeftOut ? .neutral : Tone(session.state))
                 }
+                let since = moment.since(session.stateSince)
+                if !since.isEmpty { Text(since).quiet(lines: 3) }
+                if let background = session.backgroundText { Text(background).quiet(lines: 3) }
                 AttentionBadges(session: session)
                 if session.category.id != 0 { CategoryMark(category: session.category) }
             }
-            ChangeUnderWay(sessionId: session.id)
             AttentionLines(session: session, moment: moment)
-            let since = joined(moment.since(session.stateSince), session.backgroundText)
-            if !since.isEmpty { Text(since).quiet(lines: 3) }
+            // All of them, whatever the layout of the lists leaves out.
+            Flow {
+                ForEach(session.allPills, id: \.level) { pill in
+                    if let field = pill.field { FieldPill(field, pill.value) }
+                }
+            }
+            ChangeUnderWay(sessionId: session.id)
             // How its work stands is no part of the status, so only what it left is said here.
             if let work = session.work, work.isLeft, let trouble = work.troubleText {
                 Text(trouble).font(.subheadline)
@@ -691,9 +698,11 @@ private struct About: View {
     /// Since when there is something new, or was while the page is open.
     let news: Instant?
     let moment: Moment
+    @Environment(\.attention) private var choices
 
     var body: some View {
         Part("About") {
+            if session.isRenamed { fact("Original title", session.shownOriginalTitle) }
             fact("Project", session.project)
             fact("Machine", session.machine)
             fact("Account", session.account)
@@ -702,6 +711,12 @@ private struct About: View {
             fact("Agent", joined(Texts.agent(session.agent), session.agentVersion, by: " "))
             fact("Model", session.tokens.map(Texts.model))
             fact("Cannot be read", session.unreadableText)
+            if let attention = session.attention {
+                fact(Texts.level(choices, attention.level), choices.level(attention.level)?.about)
+            }
+            ForEach(session.switches, id: \.self) {
+                fact(Texts.switchName(choices, $0), choices.theSwitch($0)?.about)
+            }
             fact("Started", moment.text(session.startedAt))
             fact("Last activity", moment.text(session.lastEventAt))
             // It goes soon after the page opened, as that counts as a look. Its place stays, so that the timeline

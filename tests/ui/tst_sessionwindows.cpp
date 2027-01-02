@@ -2,10 +2,10 @@
 #include "../collector/FakeForges.h"
 #include "InMemoryPanels.h"
 #include "UrlSink.h"
-#include "dashboard/DashboardDisplay.h"
-#include "dashboard/layout/CellFrame.h"
-#include "dashboard/layout/LockState.h"
-#include "look/MessageView.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/dashboard/layout/CellFrame.h"
+#include "mirante/dashboard/layout/LockState.h"
+#include "mirante/look/MessageView.h"
 #include "platform/gui/Desktop.h"
 #include "samples/SampleSessions.h"
 #include "ui/AppToolBar.h"
@@ -69,7 +69,7 @@ class SessionWindowsTest : public QObject
     Q_OBJECT
 
 private slots:
-    void initTestCase() { QApplication::setStyle(new AppStyle); }
+    void initTestCase() { QApplication::setStyle(new mirante::AppStyle); }
 
     void init()
     {
@@ -592,8 +592,8 @@ private slots:
         summary.summarySource = SummarySource::Manual;
         summary.everySeconds = 600;
         summary.until = live->now() + 1h;
-        live->board().apply(
-            {script.start(live->now() - 30min), script.turn(live->now() - 10min), summary});
+        const Event start = script.start(live->now() - 30min);
+        live->board().apply({start, script.turn(live->now() - 10min), summary});
         QTRY_VERIFY(live->data().find(script.key()));
         QTRY_COMPARE(live->data().find(script.key())->session.summary, summary.summary);
         SessionDetails *details = live->windows.open(script.key());
@@ -606,7 +606,13 @@ private slots:
             return all;
         };
         using Kind = TimelineRow::Kind;
-        const QList<Kind> withLine{Kind::Day, Kind::Entry, Kind::Look, Kind::Entry};
+        QList<Kind> withLine{Kind::Day, Kind::Entry, Kind::Look, Kind::Entry};
+        QList<Kind> without{Kind::Day, Kind::Entry, Kind::Entry};
+        // Just after midnight, the start has the heading of the day before.
+        if (texts::dayOf(start.time) != texts::dayOf(summary.time)) {
+            withLine.insert(3, Kind::Day);
+            without.insert(2, Kind::Day);
+        }
         QTRY_COMPARE(kinds(), withLine);
         QCOMPARE(details->findChild<QLabel *>("summary")->text(), summary.summary);
         const QString note = details->findChild<QLabel *>("summaryNote")->text();
@@ -623,7 +629,6 @@ private slots:
         QTRY_VERIFY(!closed);
         details = live->windows.open(script.key());
         QVERIFY(waitForWindowExposed(details));
-        const QList<Kind> without{Kind::Day, Kind::Entry, Kind::Entry};
         QTRY_COMPARE(kinds(), without);
     }
 
@@ -1318,7 +1323,7 @@ private slots:
         button->click();
         QWidget *popup = windowNamed("usagePopup");
         QVERIFY(popup && button->isDown());
-        QVERIFY(popup->findChild<MessageView *>()->isVisible());
+        QVERIFY(popup->findChild<mirante::MessageView *>()->isVisible());
         for (const QToolButton *other : popup->findChildren<QToolButton *>())
             QVERIFY2(!other->isVisible(), qPrintable(other->objectName())); // no filter
 
@@ -1443,7 +1448,7 @@ private slots:
         QVERIFY(hide && !hide->isChecked());
         const auto barsInPlace = [&window] {
             int count = 0;
-            for (const CellFrame *frame : window.findChildren<CellFrame *>())
+            for (const mirante::CellFrame *frame : window.findChildren<mirante::CellFrame *>())
                 count += frame->isHeaderHidden() ? 0 : 1;
             return count;
         };
@@ -1489,7 +1494,7 @@ private slots:
         QTRY_COMPARE(sessions->counts(), QStringLiteral("1"));
         QTest::keyClicks(field, " nowhere");
         QTRY_COMPARE(sessions->counts(), QString());
-        auto *empty = sessions->findChild<MessageView *>();
+        auto *empty = sessions->findChild<mirante::MessageView *>();
         QVERIFY(empty && empty->isVisible());
 
         // A detached dashboard has the same search.
@@ -1709,7 +1714,7 @@ private:
     }
 
     std::unique_ptr<InMemoryPanels> live;
-    std::unique_ptr<PanelWidget> panel;
+    std::unique_ptr<mirante::PanelWidget> panel;
 };
 
 QTEST_MAIN(SessionWindowsTest)

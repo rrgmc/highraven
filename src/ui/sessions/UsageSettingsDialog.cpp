@@ -1,6 +1,6 @@
 #include "ui/sessions/UsageSettingsDialog.h"
 
-#include "look/Card.h"
+#include "mirante/look/Card.h"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -12,7 +12,7 @@ using namespace Qt::StringLiterals;
 
 UsageSettingsDialog::UsageSettingsDialog(const CollectorData &collector,
                                          const UsageSettings &settings, QWidget *parent,
-                                         const std::optional<PanelLook> &look,
+                                         const std::optional<mirante::PanelLook> &look,
                                          const FilterAround &around)
     : PlainSettingsDialog(
           collector, settings.filter, settings.usesDashboardFilter, parent, look, around,

@@ -1,6 +1,6 @@
 #include "ui/ChangelogDialog.h"
 
-#include "look/MessageView.h"
+#include "mirante/look/MessageView.h"
 #include "ui/ReleaseNotesView.h"
 #include "ui/style/Icons.h"
 
@@ -53,8 +53,8 @@ ChangelogDialog::ChangelogDialog(const QUrl &changelog, const QUrl &page,
 
 void ChangelogDialog::fetch()
 {
-    turnTo(new MessageView(icons::icon(icons::Icon::Reload), tr("Reading the changelog..."), {},
-                           m_pages));
+    turnTo(new mirante::MessageView(icons::icon(icons::Icon::Reload),
+                                    tr("Reading the changelog..."), {}, m_pages));
     m_changelog->fetch();
 }
 
@@ -65,8 +65,9 @@ void ChangelogDialog::finished(const QList<uc::Release> &releases, const QString
         turnTo(m_notes);
         return;
     }
-    auto *failed = new MessageView(icons::icon(icons::Icon::Unknown),
-                                   tr("High Raven could not read the changelog"), error, m_pages);
+    auto *failed =
+        new mirante::MessageView(icons::icon(icons::Icon::Unknown),
+                                 tr("High Raven could not read the changelog"), error, m_pages);
     auto *again = new QPushButton(tr("&Try Again"), failed);
     again->setObjectName(u"tryAgain"_s);
     connect(again, &QPushButton::clicked, this, &ChangelogDialog::fetch);

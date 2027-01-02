@@ -54,6 +54,7 @@ class LastCopiesTest {
                 ),
                 UsageReading("codex", "b2", "", "", at, emptyList(), UsageTrouble.NoPlan),
             ),
+            canRename = true,
         )
         copies.write(fingerprint("1"), LastCopy(at, data))
         assertEquals(LastCopy(at, data), copies.read(fingerprint("1")))

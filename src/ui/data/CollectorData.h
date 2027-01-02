@@ -166,6 +166,8 @@ public:
     void setAttention(const QString &session, const QString &level,
                       const std::optional<QString> &note = std::nullopt);
     void setSwitch(const QString &session, const QString &id, bool isOn);
+    // A title that only High Raven shows. An empty one brings back the agent's own.
+    void setTitle(const QString &session, const QString &title);
     // 0 is Uncategorized, and nothing follows the project's default.
     void setCategory(const QString &session, std::optional<qint64> category);
     void setProjectCategory(const QString &project, std::optional<qint64> category);

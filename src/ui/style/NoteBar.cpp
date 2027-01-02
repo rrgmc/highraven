@@ -1,6 +1,6 @@
 #include "ui/style/NoteBar.h"
 
-#include "look/Colors.h"
+#include "mirante/look/Colors.h"
 
 #include <QPainter>
 
@@ -19,8 +19,8 @@ NoteBar::NoteBar(int sideMargin, QWidget *parent) : QLabel(parent)
 void NoteBar::paintEvent(QPaintEvent *event)
 {
     // Mixed here: the alternate base of the dark theme of macOS is too light for the text.
-    QPainter(this).fillRect(rect(), colors::mix(palette().color(QPalette::Base),
-                                                palette().color(QPalette::Text), 0.08));
+    QPainter(this).fillRect(rect(), mirante::colors::mix(palette().color(QPalette::Base),
+                                                         palette().color(QPalette::Text), 0.08));
     QLabel::paintEvent(event);
 }
 

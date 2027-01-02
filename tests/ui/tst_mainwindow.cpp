@@ -1,13 +1,13 @@
-#include "../dashboard/FakePanels.h"
+#include "FakePanels.h"
 #include "RealPanels.h"
-#include "dashboard/DashboardPage.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/DashboardTabBar.h"
-#include "dashboard/layout/CellFrame.h"
-#include "dashboard/layout/DragMime.h"
-#include "dashboard/layout/LayoutView.h"
-#include "dashboard/layout/LockState.h"
-#include "look/TabList.h"
+#include "mirante/dashboard/DashboardPage.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/DashboardTabBar.h"
+#include "mirante/dashboard/layout/CellFrame.h"
+#include "mirante/dashboard/layout/DragMime.h"
+#include "mirante/dashboard/layout/LayoutView.h"
+#include "mirante/dashboard/layout/LockState.h"
+#include "mirante/look/TabList.h"
 #include "platform/core/PrivateFiles.h"
 #include "platform/gui/Desktop.h"
 #include "support/Wait.h"
@@ -27,6 +27,7 @@
 #include <QDragEnterEvent>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QKeySequence>
 #include <QLabel>
 #include <QListWidget>
 #include <QMenu>
@@ -71,8 +72,8 @@ private slots:
     {
         start();
         QCOMPARE(window->openTabs().size(), 1);
-        const LayoutNode &layout = window->store().dashboards().front().layout;
-        QCOMPARE(layout.kind, LayoutNode::Kind::Split);
+        const mirante::LayoutNode &layout = window->store().dashboards().front().layout;
+        QCOMPARE(layout.kind, mirante::LayoutNode::Kind::Split);
         QCOMPARE(layout.children[0].panel->type, QStringLiteral("sessions"));
         // It follows the default layout.
         QVERIFY(!layout.children[0].panel->settings.contains("layout"));
@@ -87,6 +88,18 @@ private slots:
         QCOMPARE(window->openTabs(), ids);
         QCOMPARE(window->store().dashboards().size(), std::size_t(1));
         QVERIFY(isPrivate(folder->filePath("ui/dashboards")));
+    }
+
+    // The library of the dashboards does not know the key of our command.
+    void maximizeButtonNamesItsKey()
+    {
+        start();
+        const QString key =
+            QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M).toString(QKeySequence::NativeText);
+        const auto buttons = page()->findChildren<QToolButton *>("maximizeButton");
+        QVERIFY(!buttons.isEmpty());
+        for (const QToolButton *button : buttons)
+            QVERIFY2(button->toolTip().contains(key), qPrintable(button->toolTip()));
     }
 
     void pagesComeAfterTheDashboards()
@@ -228,15 +241,15 @@ private slots:
         start();
         const QString first = window->current();
         // A changed first one is not what the new one is made from.
-        window->store().setLayout(first, LayoutNode());
+        window->store().setLayout(first, mirante::LayoutNode());
         auto *add = window->findChild<QAction *>("newStandardDashboard");
         add->trigger();
         const QString second = window->current();
         QVERIFY(second != first);
         QCOMPARE(window->openTabs(), (QStringList{first, second}));
-        const Dashboard made = *window->store().find(second);
+        const mirante::Dashboard made = *window->store().find(second);
         QCOMPARE(made.name, QStringLiteral("Sessions 2"));
-        QCOMPARE(made.layout.kind, LayoutNode::Kind::Split);
+        QCOMPARE(made.layout.kind, mirante::LayoutNode::Kind::Split);
         QCOMPARE(made.layout.children[0].panel->type, QStringLiteral("sessions"));
         QCOMPARE(made.layout.children[1].titles,
                  (std::vector<QString>{"Session details", "Activity", "Hours"}));
@@ -254,7 +267,7 @@ private slots:
         }
         menu->close();
         QTRY_COMPARE(window->openTabs().size(), 3);
-        const Dashboard *third = window->store().find(window->current());
+        const mirante::Dashboard *third = window->store().find(window->current());
         QCOMPARE(third->name, QStringLiteral("Sessions 3"));
         QVERIFY(third->layout.children[0].panel->id != made.layout.children[0].panel->id);
     }
@@ -327,7 +340,9 @@ private slots:
         QVERIFY(page()->view()->editMode());
         QVERIFY(!undo->isEnabled());
 
-        const auto count = [&] { return layout::cellPaths(*window->store().layout(id)).size(); };
+        const auto count = [&] {
+            return mirante::layout::cellPaths(*window->store().layout(id)).size();
+        };
         const std::size_t before = count();
         // The Add Panel button lists the types; a click adds one.
         window->findChild<QToolButton *>("addPanelButton")->click();
@@ -388,11 +403,12 @@ private slots:
         window->openDashboard(to);
         window->openDashboard(from);
         window->locks().setUnlocked(from, true);
-        const LayoutNode *dragged = layout::nodeAt(*window->store().layout(from), {0});
+        const mirante::LayoutNode *dragged =
+            mirante::layout::nodeAt(*window->store().layout(from), {0});
         QVERIFY(dragged && dragged->panel);
         const QString panel = dragged->panel->id;
         const std::unique_ptr<QMimeData> mime =
-            dragMimeData({QString(), DragSource{from, {0}, panel}});
+            mirante::dragMimeData({QString(), mirante::DragSource{from, {0}, panel}});
         const auto send = [&mime]<typename Event>(QWidget *widget, const QPoint &at, Event *) {
             Event event(at, Qt::MoveAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
             QApplication::sendEvent(widget, &event);
@@ -404,15 +420,15 @@ private slots:
         QTRY_COMPARE(window->current(), to);
         QVERIFY(!window->locks().isUnlocked(to));
 
-        LayoutView *view = page()->view();
+        mirante::LayoutView *view = page()->view();
         QTRY_VERIFY(view->isVisible());
         const QPoint middle = view->rect().center();
         send(view, middle, static_cast<QDragEnterEvent *>(nullptr));
         QVERIFY(window->locks().isUnlocked(to) && !window->locks().isUnlocked(from));
         send(view, middle, static_cast<QDragMoveEvent *>(nullptr));
         send(view, middle, static_cast<QDropEvent *>(nullptr));
-        QTRY_VERIFY(layout::findPanel(*window->store().layout(to), panel));
-        QVERIFY(!layout::findPanel(*window->store().layout(from), panel));
+        QTRY_VERIFY(mirante::layout::findPanel(*window->store().layout(to), panel));
+        QVERIFY(!mirante::layout::findPanel(*window->store().layout(from), panel));
     }
 
     void detach()
@@ -569,7 +585,7 @@ private slots:
         window = std::make_unique<MainWindow>(AppPaths(folder->path()), *registry, &panels->data);
         window->start(); // with a list
         const auto listWith = [](const QString &id, const QString &layout) {
-            LayoutNode cell = panelCell(id, "sessions");
+            mirante::LayoutNode cell = panelCell(id, "sessions");
             cell.panel->settings.insert("layout", layout);
             return cell;
         };
@@ -622,7 +638,7 @@ private slots:
     void aTabOffersTheNumberOfItsSessions()
     {
         start();
-        LayoutView *view = page()->view();
+        mirante::LayoutView *view = page()->view();
         emit view->tabMenuRequested({1}, 0, QPoint());
         auto *menu = page()->findChild<QMenu *>("layoutMenu");
         QVERIFY(menu);
@@ -644,11 +660,11 @@ private slots:
         old.close();
         start();
         QCOMPARE(window->openTabs(), QStringList{"old"});
-        const Dashboard *found = window->store().find("old");
+        const mirante::Dashboard *found = window->store().find("old");
         QVERIFY(found);
         QCOMPARE(found->filter,
                  (QJsonObject{{"state", QJsonObject{{"include", QJsonArray{"error"}}}}}));
-        QCOMPARE(found->layout.kind, LayoutNode::Kind::Cell);
+        QCOMPARE(found->layout.kind, mirante::LayoutNode::Kind::Cell);
         QCOMPARE(found->layout.panel->settings, (QJsonObject{{"details_beside", true}}));
     }
 
@@ -658,7 +674,7 @@ private slots:
         start();
         const QString first = window->current();
         window->newDashboard();
-        const std::unique_ptr<QMimeData> mime = dragMimeData({"alpha", std::nullopt});
+        const std::unique_ptr<QMimeData> mime = mirante::dragMimeData({"alpha", std::nullopt});
         const QPoint at = tabBar()->tabRect(0).center();
         QDragEnterEvent enter(at, Qt::CopyAction, mime.get(), Qt::LeftButton, Qt::NoModifier);
         QApplication::sendEvent(tabBar(), &enter);
@@ -715,7 +731,7 @@ private slots:
         QTRY_VERIFY(lock->isVisible() &&
                     window->rect().contains(lock->mapTo(window.get(), lock->rect().center())));
         QVERIFY(tabBar()->isVisible());
-        auto *list = window->findChild<TabList *>();
+        auto *list = window->findChild<mirante::TabList *>();
         QTRY_VERIFY(list->isVisible() &&
                     window->rect().contains(list->mapTo(window.get(), list->rect().center())));
     }
@@ -759,25 +775,28 @@ private:
         window->start();
         QVERIFY(testing::waitForWindowExposed(window.get()));
     }
-    static Dashboard named(const QString &name, const LayoutNode &layout)
+    static mirante::Dashboard named(const QString &name, const mirante::LayoutNode &layout)
     {
-        Dashboard dashboard;
+        mirante::Dashboard dashboard;
         dashboard.name = name;
         dashboard.layout = layout;
         return dashboard;
     }
-    DashboardTabBar *tabBar() const { return window->findChild<DashboardTabBar *>(); }
-    DashboardPage *page() const
+    mirante::DashboardTabBar *tabBar() const
     {
-        for (DashboardPage *page : window->findChildren<DashboardPage *>()) {
+        return window->findChild<mirante::DashboardTabBar *>();
+    }
+    mirante::DashboardPage *page() const
+    {
+        for (mirante::DashboardPage *page : window->findChildren<mirante::DashboardPage *>()) {
             if (page->isVisible())
                 return page;
         }
         return nullptr;
     }
-    static QWidget *panelOf(const DashboardPage *page)
+    static QWidget *panelOf(const mirante::DashboardPage *page)
     {
-        return qobject_cast<CellFrame *>(page->view()->cellAt({}))->body();
+        return qobject_cast<mirante::CellFrame *>(page->view()->cellAt({}))->body();
     }
     static DetachedWindow *detachedWindow()
     {
@@ -791,7 +810,7 @@ private:
     bool asked = false;
     std::unique_ptr<QTemporaryDir> folder;
     std::unique_ptr<testing::RealPanels> panels;
-    PanelRegistry *registry = nullptr;
+    mirante::PanelRegistry *registry = nullptr;
     std::unique_ptr<MainWindow> window;
 };
 

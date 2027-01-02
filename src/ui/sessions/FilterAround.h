@@ -1,19 +1,26 @@
 #pragma once
 
 #include "ui/data/Texts.h"
+#include "ui/rows/RowDrawing.h"
 
 #include <QList>
 #include <QObject>
 #include <QString>
 
+#include <functional>
+
 class QComboBox;
 class QLabel;
 class QVBoxLayout;
 
+namespace mirante
+{
+class CardForm;
+} // namespace mirante
+
 namespace highraven
 {
 
-class CardForm;
 class FilterBand;
 
 // What the settings of a panel have to know of the filters around its own.
@@ -27,7 +34,8 @@ struct FilterAround {
     };
     QList<Source> sources;
     QString chosen; // the ID of one of them, or of one that is gone; empty for the panel's own
-    QList<texts::FilterPart> dashboard; // the dashboard's filter
+    QList<texts::FilterPart> dashboard;                             // the dashboard's filter
+    std::function<PillFace(const texts::FilterPart &)> faceOf = {}; // the icon of a value
 };
 
 // The part of a panel's settings about them: the choice of another panel's filter, which turns the
@@ -43,7 +51,7 @@ public:
                       QObject *parent);
 
     // A row with the choice. None without a panel to choose.
-    void addChoice(CardForm *form);
+    void addChoice(mirante::CardForm *form);
     // What counts beside the form that comes after it, and the hint.
     void addTexts(QVBoxLayout *column);
     // What is of the panel's own filter: off while another one's is used.

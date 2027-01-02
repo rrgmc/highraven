@@ -152,7 +152,8 @@ QList<Store::StoredSession> Store::sessions() const
     QSqlQuery query =
         run(u"SELECT id, archived, unarchived_at, category_manual, category_id, base, "
             "archived_mark, archived_at, category_at, marks_changed, marks_unsent, "
-            "other_computer, owner, aside_wait, seen_until, seen_at, seen_changed, seen_unsent "
+            "other_computer, owner, aside_wait, seen_until, seen_at, seen_changed, seen_unsent, "
+            "title, title_at, title_changed, title_unsent "
             "FROM sessions ORDER BY id"_s);
     while (query.next()) {
         StoredSession session;
@@ -175,6 +176,8 @@ QList<Store::StoredSession> Store::sessions() const
                                 timeFromText(query.value(15).toString()),
                                 query.value(16).toLongLong(), query.value(17).toBool()};
         }
+        session.title = {query.value(18).toString(), timeFromText(query.value(19).toString()),
+                         query.value(20).toLongLong(), query.value(21).toBool()};
         all.append(session);
     }
     QHash<QString, QHash<QString, Time>> told;
@@ -247,6 +250,13 @@ void Store::setSeen(const QString &id, const Seen &seen)
         {timeToText(seen.until), timeToText(seen.at), seen.changed, seen.isUnsent, id});
 }
 
+void Store::setTitle(const QString &id, const Title &title)
+{
+    run(u"UPDATE sessions SET title = ?, title_at = ?, title_changed = ?, title_unsent = ? "
+        "WHERE id = ?"_s,
+        {title.text, timeToText(title.at), title.changed, title.isUnsent, id});
+}
+
 void Store::setAttention(const QString &id, const QString &name, const Attention &attention)
 {
     run(u"INSERT INTO session_attention (session_id, name, value, note, since, set_at, wait, "
@@ -296,6 +306,7 @@ void Store::forgetUnsentMarks()
 {
     run(u"UPDATE sessions SET marks_unsent = 0 WHERE marks_unsent != 0"_s);
     run(u"UPDATE sessions SET seen_unsent = 0 WHERE seen_unsent != 0"_s);
+    run(u"UPDATE sessions SET title_unsent = 0 WHERE title_unsent != 0"_s);
     run(u"UPDATE session_attention SET unsent = 0 WHERE unsent != 0"_s);
 }
 

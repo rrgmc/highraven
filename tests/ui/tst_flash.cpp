@@ -172,7 +172,7 @@ private:
         return {{"project", QJsonObject{{"include", QJsonArray{project}}}}};
     }
 
-    std::unique_ptr<PanelWidget> counts;
+    std::unique_ptr<mirante::PanelWidget> counts;
     VirtualTime &m_time = VirtualTime::get();
 };
 

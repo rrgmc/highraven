@@ -1,14 +1,14 @@
 #include "ui/dashboard/DashboardActions.h"
 
-#include "dashboard/DashboardDialog.h"
-#include "dashboard/DashboardDisplay.h"
-#include "dashboard/DashboardStore.h"
-#include "dashboard/EditBar.h"
-#include "dashboard/LayoutEditor.h"
-#include "dashboard/PanelTypeList.h"
-#include "dashboard/layout/LockState.h"
-#include "dashboard/layout/Presets.h"
-#include "look/PlainText.h"
+#include "mirante/dashboard/DashboardDialog.h"
+#include "mirante/dashboard/DashboardDisplay.h"
+#include "mirante/dashboard/DashboardStore.h"
+#include "mirante/dashboard/EditBar.h"
+#include "mirante/dashboard/LayoutEditor.h"
+#include "mirante/dashboard/PanelTypeList.h"
+#include "mirante/dashboard/layout/LockState.h"
+#include "mirante/dashboard/layout/Presets.h"
+#include "mirante/look/PlainText.h"
 #include "ui/CollectorButton.h"
 #include "ui/NotificationsButton.h"
 #include "ui/dashboard/DashboardFiles.h"
@@ -43,7 +43,7 @@ QToolButton *toolButton(QAction *action, const QString &name, QWidget *parent)
 
 } // namespace
 
-DashboardActions::DashboardActions(const DashboardServices &services, CollectorData *data,
+DashboardActions::DashboardActions(const mirante::DashboardServices &services, CollectorData *data,
                                    QWidget *window)
     : QObject(window),
       m_services(services),
@@ -73,6 +73,7 @@ DashboardActions::DashboardActions(const DashboardServices &services, CollectorD
     m_redo->setIcon(icons::icon(icons::Icon::Redo));
     m_maximize = add(tr("Maximize Panel"), QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_M),
                      &DashboardActions::toggleMaximized);
+    services.display.setMaximizeKey(m_maximize->shortcut()); // for the button of each panel
     m_filter = add(tr("Dashboard Filter..."), {}, &DashboardActions::editFilter);
     m_filter->setObjectName(QStringLiteral("dashboardFilter"));
     m_filter->setVisible(data);
@@ -82,16 +83,17 @@ DashboardActions::DashboardActions(const DashboardServices &services, CollectorD
     m_export = add(tr("Export..."), {}, &DashboardActions::exportToFile);
 
     m_layouts->setTitle(tr("Starting Layout"));
-    const QStringList names = presets::names();
+    const QStringList names = mirante::presets::names();
     for (int i = 0; i < names.size(); ++i) {
         connect(m_layouts->addAction(names[i]), &QAction::triggered, this, [this, i] {
-            const LayoutNode *tree =
+            const mirante::LayoutNode *tree =
                 m_page ? m_services.store.layout(m_page->dashboard()) : nullptr;
             if (tree)
-                m_services.store.setLayout(m_page->dashboard(),
-                                           presets::build(i, *tree, [this](const Panel &panel) {
-                                               return m_services.editor.tabTitle(panel);
-                                           }));
+                m_services.store.setLayout(
+                    m_page->dashboard(),
+                    mirante::presets::build(i, *tree, [this](const mirante::Panel &panel) {
+                        return m_services.editor.tabTitle(panel);
+                    }));
         });
     }
 
@@ -99,12 +101,12 @@ DashboardActions::DashboardActions(const DashboardServices &services, CollectorD
         if (m_page && m_page->dashboard() == dashboard)
             update();
     };
-    connect(&services.store, &DashboardStore::layoutChanged, this, changed);
-    connect(&services.store, &DashboardStore::filterChanged, this, changed);
-    connect(&services.locks, &LockState::changed, this, changed);
-    connect(&services.display, &DashboardDisplay::hidesTitleBarsChanged, this,
+    connect(&services.store, &mirante::DashboardStore::layoutChanged, this, changed);
+    connect(&services.store, &mirante::DashboardStore::filterChanged, this, changed);
+    connect(&services.locks, &mirante::LockState::changed, this, changed);
+    connect(&services.display, &mirante::DashboardDisplay::hidesTitleBarsChanged, this,
             &DashboardActions::update);
-    connect(&services.display, &DashboardDisplay::showsHiddenTitleBarsChanged, this,
+    connect(&services.display, &mirante::DashboardDisplay::showsHiddenTitleBarsChanged, this,
             &DashboardActions::update);
     if (data)
         connect(data, &CollectorData::attentionChanged, this, &DashboardActions::update);
@@ -123,13 +125,13 @@ QAction *DashboardActions::add(const QString &text, const QKeySequence &key,
     return action;
 }
 
-void DashboardActions::setPage(DashboardPage *page)
+void DashboardActions::setPage(mirante::DashboardPage *page)
 {
     if (m_page)
         disconnect(m_page, nullptr, this, nullptr);
     m_page = page;
     if (page)
-        connect(page, &DashboardPage::maximizedChanged, this, &DashboardActions::update);
+        connect(page, &mirante::DashboardPage::maximizedChanged, this, &DashboardActions::update);
     update();
 }
 
@@ -170,7 +172,7 @@ QWidget *DashboardActions::makeButtons(QWidget *parent)
 
 QWidget *DashboardActions::makeEditBar(QWidget *parent)
 {
-    m_editBar = new EditBar(parent);
+    m_editBar = new mirante::EditBar(parent);
     QHBoxLayout *row = m_editBar->row();
     m_addButton = toolButton(m_addPanel, QStringLiteral("addPanelButton"), m_editBar);
     m_addButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
@@ -214,14 +216,14 @@ void DashboardActions::update()
     m_maximize->setEnabled(m_page);
     m_maximize->setText(m_page && m_page->isCellMaximized() ? tr("Restore Panel")
                                                             : tr("Maximize Panel"));
-    const Dashboard *shown = m_page ? m_services.store.find(dashboard) : nullptr;
+    const mirante::Dashboard *shown = m_page ? m_services.store.find(dashboard) : nullptr;
     const SessionFilter filter = SessionFilter::fromJson(shown ? shown->filter : QJsonObject());
     m_filter->setEnabled(m_page);
     m_filter->setIcon(icons::icon(filter.isEmpty() ? icons::Icon::Filter : icons::Icon::FilterOn));
     m_filter->setToolTip(
         filter.isEmpty()
             ? tr("Dashboard Filter")
-            : dialogs::plainToolTip(
+            : mirante::plainToolTip(
                   tr("Dashboard Filter: %1")
                       .arg(texts::filter(filter, m_data ? m_data->attention() : AttentionChoices(),
                                          texts::ProjectNames::Full))));
@@ -234,13 +236,15 @@ void DashboardActions::update()
 
 bool DashboardActions::hasHiddenTitleBars() const
 {
-    const LayoutNode *tree = m_page ? m_services.store.layout(m_page->dashboard()) : nullptr;
+    const mirante::LayoutNode *tree =
+        m_page ? m_services.store.layout(m_page->dashboard()) : nullptr;
     if (!tree)
         return false;
     const bool hidesAll = m_services.display.hidesTitleBars();
     bool isFound = false;
-    layout::forEachPanel(
-        *tree, [&](const Panel &panel) { isFound = isFound || hidesAll || panel.hidesHeader; });
+    mirante::layout::forEachPanel(*tree, [&](const mirante::Panel &panel) {
+        isFound = isFound || hidesAll || panel.hidesHeader;
+    });
     return isFound;
 }
 
@@ -256,12 +260,12 @@ void DashboardActions::chooseNewPanel()
 {
     if (!m_page || !m_addButton)
         return;
-    auto *popup = new PanelTypePopup(m_services.registry, m_window);
-    connect(popup, &PanelTypePopup::picked, this, [this](const QString &type) {
+    auto *popup = new mirante::PanelTypePopup(m_services.registry, m_window);
+    connect(popup, &mirante::PanelTypePopup::picked, this, [this](const QString &type) {
         if (m_page)
             m_page->addPanel(type);
     });
-    connect(popup, &PanelTypePopup::dragStarted, this, [this](const QString &type) {
+    connect(popup, &mirante::PanelTypePopup::dragStarted, this, [this](const QString &type) {
         if (m_page)
             m_services.editor.dragNewPanel(m_page, type);
     });
@@ -294,7 +298,7 @@ void DashboardActions::toggleHiddenTitleBars()
 void DashboardActions::editDetails()
 {
     if (m_page)
-        DashboardDialog::edit(m_services.store, m_page->dashboard(), m_window);
+        mirante::DashboardDialog::edit(m_services.store, m_page->dashboard(), m_window);
 }
 
 void DashboardActions::requestDuplicate()

@@ -1,6 +1,6 @@
 // The backgrounds of the rows of the session list, and the dots of what is at work.
 #include "InMemorySessionPanelFixture.h"
-#include "look/Colors.h"
+#include "mirante/look/Colors.h"
 #include "support/VirtualTime.h"
 #include "ui/SettingsDialog.h"
 #include "ui/rows/BusyMotion.h"
@@ -130,8 +130,9 @@ private slots:
             const auto found = std::ranges::find(drawing.parts, text, &RowPart::text);
             return found == drawing.parts.end() ? RowPart() : *found;
         };
-        const QColor amber = colors::mix(list()->palette().color(QPalette::Base),
-                                         rowcolors::attention, rowcolors::attentionShade(false));
+        const QColor amber =
+            mirante::colors::mix(list()->palette().color(QPalette::Base), rowcolors::attention,
+                                 rowcolors::attentionShade(false));
         // It is the last active one of its group too, whose highlight is not to hide this.
         QCOMPARE(drawn("First").fill, amber);
         QVERIFY(drawn("Second").fill != amber);

@@ -1,6 +1,6 @@
 #include "platform/gui/GuiApplication.h"
 
-#include "look/MacLook.h"
+#include "mirante/look/MacLook.h"
 #include "platform/gui/Desktop.h"
 
 #include <QApplication>
@@ -50,7 +50,7 @@ void GuiApplicationTest::windowsHaveTheIcon()
     setUpGuiApplication(AppPaths(folder.path()), App::Ui);
     const QWidget window;
     const QDialog dialog;
-    if (desktop::macLook()) { // an icon here would take the bundle's place in the Dock
+    if (mirante::macLook()) { // an icon here would take the bundle's place in the Dock
         QVERIFY(window.windowIcon().isNull());
         return;
     }

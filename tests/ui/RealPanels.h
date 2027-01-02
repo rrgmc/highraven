@@ -2,7 +2,7 @@
 
 #include "../support/FakeChoice.h"
 #include "PanelTestHelpers.h"
-#include "dashboard/panels/PanelRegistry.h"
+#include "mirante/dashboard/panels/PanelRegistry.h"
 #include "ui/data/CollectorData.h"
 #include "ui/panels/DataPanelTypes.h"
 #include "ui/sessions/SessionWindows.h"
@@ -30,7 +30,7 @@ struct RealPanels {
     FakeChoice choice;
     CollectorData data;
     SessionWindows windows;
-    PanelRegistry registry;
+    mirante::PanelRegistry registry;
 };
 
 } // namespace highraven::testing

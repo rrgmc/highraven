@@ -244,7 +244,7 @@ Both may decide that the same session needs me.
 
 - The window is a **row of tabs**, one per dashboard, right over the current dashboard and under the [toolbar](#the-toolbar). There is no tree on the left.
 - The tab row works as Mirante's does: `+` makes an empty dashboard with editing on; tabs are dragged to reorder; a dashboard can have a color, shown as a dot on its tab. Closing a tab asks first, since its button is easily hit by accident. The question has a box **Do not ask again**, and **File > Settings…** turns it on again. Closing a tab does not delete the dashboard: the dashboard list at the end of the row opens it again, and is the only place that deletes one.
-- **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` in `src/look`).
+- **Tabs that do not all fit** have arrows, and beside them a button that lists all of them, with the current one ticked. The mouse wheel and a touchpad scroll them, a tab for each notch, and never change the current one: left to itself Qt changes it, or on macOS does nothing. The tabs inside a dashboard and those of the settings windows do the same (`TabWheel` and `TabList` of [the library](#the-dashboards-as-a-library)).
 - "Detach into Window" moves a dashboard to a window of its own, and closing that window puts it back. Closing the main window ends the program, unless it [hides to the tray](#hiding-to-the-tray); the dashboards that were detached then are detached again at the next start.
 - **The bell,** at the end of the row beside the collector's button, opens the last notifications in a list under it: the [Notifications panel](#panel-types) with no filter, for a look without giving it a place. One click on a line goes to the session, [as a click on a notification does](#a-click-on-a-notification), and closes the list. It asks the collector for nothing while it is closed.
 - The first start makes one dashboard: sessions on the left, and [Session details](#the-details-in-a-panel), Activity and Hours as tabs on the right, with the details in front. Notifications are a click away under the bell, so it gives them no panel. "New Standard Dashboard", in the Dashboard menu and in the menu of the tab row, makes another one like it, locked as that one is.
@@ -275,11 +275,11 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 - **It paints** the title bar, the menu bar on Windows and Linux, the toolbar, the row of the dashboards' tabs, and the gaps between the panels with the tabs of their groups. The panels and the dialogs keep the system's colors, except a panel whose [background](#panel-settings) is **Window**.
 - **The title bar** takes it on macOS and Windows 11. On Windows 10 and Linux it stays as the system draws it.
 - **What is on the color** is black or white, whichever has more contrast. An icon with a color of its own keeps it while it can be told apart. The search field has a shade of the color.
-- **`WindowColor`** paints the windows, and `framecolor` in `src/look` has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
+- **`WindowColor`** paints the windows, and `framecolor` of [the library](#the-dashboards-as-a-library) has the rules. A widget that is marked there, and what is in it, is drawn for the color by `AppStyle`.
 
 ### Quick filters
 
-- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen.
+- **A button for each of project, machine, account, category and status** (and agent, once there is more than one) opens the values of that field, as in [a panel's form](#panel-settings): a click goes from "any" to "only this" to "not this", and counts at once. The button then says what is chosen. A value has [the icon of its pill](pills.md#in-filters).
 - **Clear Quick Filters,** a funnel with a cross after the last of them, clears them all. It is always there, and disabled while nothing is chosen.
 - **"Active now"** is a button too, with a bolt, for the sessions [in which something happens now](protocol.md#active-now). It has one value, so it opens no list: a click goes from "any" to "only this" to "not this".
 - **"Marked as"** is a button too, with a star. It has [the switches](#setting-a-session-aside) of the collector's list, so **Favorite** is two clicks away. With a collector that has none it does not show.
@@ -297,7 +297,7 @@ Over the tabs, every window has a row for the whole program: **Pause Updates** (
 
 ### Searching
 
-- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title, project, machine, account, agent, category, status, summary, [my note](#setting-a-session-aside), question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
+- **The search narrows every session list,** in every window, to the sessions that have each of its words, in any case: in the title (mine and [the agent's](#renaming-a-session)), project, machine, account, agent, category, status, summary, [my note](#setting-a-session-aside), question, folder, a repository or branch, or a pull request's address, title or branch. It is for the program, as there is one copy of the sessions: what is typed in one window shows in the others.
 - **`#123` finds a pull or merge request by its number** (GitLab's `!123` too), and only that. A bare `123` finds the number or any text with it.
 - It applies after a panel's filter, and is never saved: it ends with the program. A list that it empties says so, with the words.
 - `Ctrl+F` (`Cmd+F`) puts the cursor in it, showing the row first when it is hidden. Escape empties it.
@@ -391,6 +391,15 @@ Set Aside puts off one question. A **level** is about the session, and lasts: **
 - **All of it is [the collector's list](protocol.md#attention):** the names, the explanations, the icons and the order. The app names no level and no switch itself, so one that a newer collector adds can be chosen, shows and counts with no new app. A plain flag stands for an icon that this version does not have.
 - **What is out of my way:** a session that is dimmed and does not count, as a muted one, goes [after the others](#a-sessions-line), and into a group of its own where the groups are by status. The app reads that from the session's `dimmed` and `counts`, not from the level.
 - **It leaves what counts or lists only what needs me** while its level leaves out what it waits for, in the same places as a session that is set aside.
+
+### Renaming a session
+
+**Rename…**, in the menu of a session and of the title in its details, gives it a title of my own. An agent's title is often its first prompt, and says little of what the session became.
+
+- **Only High Raven has it.** The agent is told nothing, and goes on with its own title, which can change meanwhile ([collector.md](collector.md#my-own-titles)). Every computer and phone shows mine, also in the notifications.
+- **A small pencil in the row** says that a title is mine, beside the icons of what I say of the session. Its tooltip has the agent's title. The details say it in words, and have **Original title** among the facts.
+- **Restore Original Title** is beside it in the same menu, for a session that I renamed, and for all of those that are selected. Its tooltip is the title that comes back. An empty title, or the agent's own, does the same.
+- **The search finds both titles.** The order by title goes by mine.
 
 ### Hiding a session
 
@@ -503,7 +512,7 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 - **A new session list leaves out ended sessions,** also that of the first dashboard. This is a choice of its filter, so its Status tab is marked, and **Clear Filter** brings them back (`SessionListSettings::ofNewList`).
 - **"Hidden" is among the statuses** of a session list, and left out at first. One click shows [hidden sessions](#hiding-a-session) with the others, the next only them and those with the other statuses that are asked for. The collector has no such status: a hidden session keeps the one it has, and the settings have it apart from the filter (`archived`, `archived_only`).
 - **Ended sessions have no switch:** "Ended" among the statuses, left out, hides them. A panel saved with the old switch off is read as one with that filter.
-- **The tabs are made of cards** (`src/look/Card.h`), as the details window is.
+- **The tabs are made of cards** (`mirante/look/Card.h`), as the details window is.
 
 ### Panel types
 
@@ -519,7 +528,9 @@ The lock protects only the layout: a panel's filter, grouping and order can be c
 | [**Computers**](#computers) | how busy each computer is: its processor and its memory | machine | none | by name |
 
 - The session list has a [session layout](#session-layouts), which says how its sessions look and which parts they have. It also has its own choice for [hidden sessions](#hiding-a-session), and remembers which groups are collapsed.
-- It changes things too: [hide](#hiding-a-session), [set aside](#setting-a-session-aside), set a category, drag a session to another category group, set a project's default category.
+- It changes things too: [hide](#hiding-a-session), [set aside](#setting-a-session-aside), set a category, [rename](#renaming-a-session), set a project's default category.
+- **A session is dragged** to the group of another category, or to [a panel with the details](#the-details-in-a-panel), which pins it. Where the dashboard has no such panel and the list no such groups, a row cannot be dragged, as nothing would take it.
+- **Open … on GitHub** (or GitLab, or the name of another host) opens the home page of the session's project. It is in the menu of a session, of a project's group, and of the pills in the details. The page is that of the repository with the project's name, of the session itself or else of another session of the project. A project without such a repository has none.
 - **A row's menu opens a session's links** in the browser. They are in one submenu, **Open Link in the Browser**, because their number varies: first its pull requests, at most five, then the home pages of the repositories it works in and of those of its pull requests. Only a host with plain names after it is opened (`OpenLinks.cpp` is as strict with the agents' links), over `https` unless the repository's pull requests are on plain `http`.
 - **Needs input first is a switch beside the order,** on at first. It parts the list, or each innermost group: those that need input, those that may, those that ask something while they work or are [set aside](#setting-a-session-aside), the others, and the ended ones last. The order and its direction hold within each part, so turning it round never puts what is mine to do last. Once it was an order of its own: a list saved with it has the switch on and goes by last activity, and one saved with another order has it off.
 - **Favorites first is a switch below it** (`favorites_first`), on in a new list. [Favorites](#setting-a-session-aside) go before the others, whatever the order and its direction, and also when they ended. With "needs input first", they go right after the sessions that it puts first. A favorite that needs input is among those, in the usual order. One that is out of my way stays after the others. The switch does not move groups.
@@ -655,7 +666,7 @@ This is the line with the [layout](#session-layouts) Full, which has every part.
 - **The pills are at the left,** after the status, and start at one place in all rows ([the choices](#the-choices)).
 - **In a layout with the pills at the right,** they are in columns before the numbers, one for each field that a session of the list has, as wide as its widest pill, so that a machine or an account is found by looking down the list. A field that a session has nothing for leaves its place empty. The status and the title keep room for about 40 letters before them. What says how the session is doing (the badges, the category, the pull requests) stays beside the title.
 - **I can give a pill another icon, and a short text or none** ([pills.md](pills.md)), with **Customize Pills…** in the toolbar, the **View** menu, and the menu of a session or of a group. It counts on every computer.
-- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`, and those that a dashboard needs in `src/look/LineIcons.cpp`.
+- **The agent's pill** has its name, since an icon alone did not tell one agent from another, and its version in the tooltip. The icon is a small drawing of our own, never its maker's logo. An agent that we have no drawing for gets a robot. The icons are in `src/ui/style/Icons.cpp`, and those that a dashboard needs are in the `LineIcons` of [the library](#the-dashboards-as-a-library).
 - **A guessed wait** ([protocol.md](protocol.md#guessed-waits)) reads "May need you", in a broken outline instead of a solid badge, with a paler edge and no amber background. Filters, groups, counts and the order treat it as one that needs input, except that "needs input first" puts it after the certain ones. The state's tooltip says what the guess is made from.
 - **What an agent cannot report** is a dash in its column, with the reason in the tooltip, such as "No context window from Antigravity". An empty place means that there is no number yet.
 - **Each line under the title starts with an icon** that says what it is about: a "?" in a circle for a question, a list with a tick for the step, a paragraph for the summary, a branch for a repository, and two lines that join into an arrow for [the summary of the pull requests](#the-choices). They are faint, but for the question's, and stand in one column. The line of a narrow panel with the pills and the numbers has none of its own.
@@ -871,6 +882,8 @@ A panel **Session details** shows [the details](#session-details) of the session
 - **Nothing selected, nothing shown:** when a list has no session selected any more, the panel goes back to the list where one was selected before that. When no list has one, it is empty. A selection ends with a click on the empty part of the list or on a group, and when the session leaves the list. While several are selected in a list, the one that was selected before them counts.
 - **The timeline:** **Edit Panel…** can leave it out with **Show the timeline**, and keep it under the other sections with **Timeline at the right when there is room**. Both are on at first, and hold for this panel alone: the details window always has the timeline.
 - **Pinned, it keeps its session,** whatever is selected in the lists. The pin is a button in its header, which stays pressed, and **Pin This Session** in the panel's menu. It holds also when the session leaves the list, and after a restart (`pinned` in the panel's settings). Unpinning shows the session that is selected then. It ends by itself only when the collector does not have the session any more. Each panel has a pin of its own, so a second one can follow the selection beside it. An exported dashboard leaves the pin out, as another collector does not know the session.
+- **A bar at the top of a pinned panel** says **Pinned to this session**, in the highlight color, with **Unpin** at its end. So it shows also where the title bar is hidden, and a panel that does not follow the selection does not look broken.
+- **A session dropped on the panel is pinned there,** in place of the one that was. While one is over it, the panel says so. Several at once are not taken.
 - **The other button in its header** opens the same details in a window.
 - **A session has been seen** ([collector.md](collector.md#seen-and-unseen)) once the panel showed it for a second after I selected it: the collector is told as when its window opens, and its notices are handled too (`SelectionSeen`). Sessions that the arrow keys pass by within the second are not. Neither is one that was selected before the panel was in sight, one that is selected because the rows changed, or one with news while it stays there, as an open panel does not say that somebody looks. A click on the session that is selected already counts.
 - **When the chosen list is removed,** the panel goes by all the others. Undo brings the choice back.
@@ -1063,18 +1076,20 @@ The tabs and the web folders follow [Mirante Pages](https://github.com/rrgmc/mir
 
 ### The dashboards as a library
 
-The layout, its editor, the interface of a panel and the files know nothing of sessions, so another app could use them ([M28](milestones.md#m28-the-dashboard-as-a-library)).
+The layout, its editor, the interface of a panel and the files know nothing of sessions, so other apps can use them. They were separated here ([M28](milestones.md#m28-the-dashboard-as-a-library)), and since January 2027 they are in a repository of their own, [mirante-dashboard](https://github.com/rrgmc/mirante-dashboard), with their tests. `cmake/HighRavenDashboard.cmake` fetches a release of it, which is compiled with our Qt and options.
 
-- **`highraven_look`** (`src/look`) has the style, the general widgets and the icons of a dashboard. It needs only Qt.
-- **`highraven_dashboard`** (`src/dashboard`) has the dashboards. It needs only Qt and the look. `tests/links` checks what both link and include.
+- **`Mirante::Look`** has the style, the general widgets and the icons of a dashboard. It needs only Qt.
+- **`Mirante::Dashboard`** has the dashboards. It needs only Qt and the look.
+- **Its names** are in the namespace `mirante`. Our code writes it out (`mirante::DashboardStore`), so it is always clear what comes from the library.
 - **The app owns the rest:** its `main`, its windows, its data and its settings. It gives the library:
   - its panel types, in a `PanelRegistry`;
   - its `DashboardRules`, which convert what an earlier version saved, and change the IDs of other panels in a copy. High Raven's are `SessionDashboardRules`;
   - the folder of the files, and the function that makes it. So the app decides who can read it;
-  - a `DashboardDisplay`, with the filter around all panels and the switches for title bars;
+  - a `DashboardDisplay`, with the filter around all panels, the switches for title bars, and the key of **Maximize Panel**, which the button of a panel names;
   - the text of the command that shows a count on a tab, as only the app knows what its lists hold;
   - the commands for a dashboard. The menu of a tab offers only those that the app has connected.
-- **`examples/dashboard`** is a small app that does all this, with two panels: a note, and a list with a count. Start there to learn how the library is used. It is built with the tests and is in no package.
+- **Its [example](https://github.com/rrgmc/mirante-dashboard/tree/master/examples/dashboard)** is a small app that does all this. Start there to learn how the library is used.
+- **A drag of a panel** is only accepted from the same program, as two apps with the library share its format.
 
 ### Storage
 
@@ -1146,7 +1161,7 @@ What an earlier version saved is read as what it meant then. It is converted as 
 
 ### What is copied from Mirante
 
-The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source. The layout, its editor and the tab row are here in `src/dashboard`.
+The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under the MIT license. Each copied file starts with a comment naming its source. The layout, its editor, the tab row and the style are now in [the library of the dashboards](#the-dashboards-as-a-library), and the rest is here.
 
 | Mirante | Here |
 |---|---|
@@ -1155,7 +1170,7 @@ The code is in [`mirante-core`](https://github.com/rrgmc/mirante-core), under th
 | `src/layout/LayoutEditor.*`, `DragMime.*` | adapted: they edit through Mirante's model and item types |
 | `src/layout/CellFrame.*`, `HeaderPill.*` | adapted: the header shows the panel type, or the panel's name in its place with the same icon and color, counts and the menu, and the panel's color tints the header and the border |
 | `src/layout/CellFactory.h` | copied; the app's factory makes panels from the registry |
-| `src/ui/AppStyle.*` (here in `src/look`, as the collector app has it too), `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
+| `src/ui/AppStyle.*`, which the collector app has too, `RootTabBar.*`, `RootDashboardsDialog.*`, `DetachedWindow.*`, `ColourChooser.*` | adapted, for the same look and the same tab row |
 | their tests in `tests/core/` and `tests/layout/` | copied with them, and passing before the first panel is written |
 | `TaskCell`, task dashboards, the preview slot, workspace sync, modules | left out |
 | web views | left out; [the pages of sessions](#the-page-in-a-tab) follow Mirante Pages |

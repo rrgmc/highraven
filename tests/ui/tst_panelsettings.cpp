@@ -2,11 +2,12 @@
 // saved.
 #include "InMemorySessionPanelFixture.h"
 #include "dialogs/ChoiceBar.h"
-#include "look/ColorChooser.h"
+#include "mirante/look/ColorChooser.h"
 #include "ui/data/HoursModel.h"
 #include "ui/data/PanelSettings.h"
 #include "ui/data/SessionListModel.h"
 #include "ui/rows/CountsBoard.h"
+#include "ui/rows/FilterIcons.h"
 #include "ui/rows/RowListView.h"
 #include "ui/sessions/CountsPreview.h"
 #include "ui/sessions/FilterForm.h"
@@ -69,7 +70,7 @@ private slots:
             dialog->findChild<QPushButton *>("clearFilter")->click();
             qobject_cast<QDialog *>(dialog)->accept();
         });
-        QSignalSpy saved(panel.get(), &PanelWidget::settingsChanged);
+        QSignalSpy saved(panel.get(), &mirante::PanelWidget::settingsChanged);
         panel->findChild<QToolButton *>("filterButton")->click();
         QTRY_COMPARE(saved.size(), 1);
         QVERIFY(list()->isVisible());
@@ -94,7 +95,7 @@ private slots:
             show();
             auto *button = qobject_cast<QToolButton *>(panel->headerWidget());
             QVERIFY(button);
-            QSignalSpy changed(panel.get(), &PanelWidget::settingsChanged);
+            QSignalSpy changed(panel.get(), &mirante::PanelWidget::settingsChanged);
             const auto project = [&] {
                 return SessionFilter::fromJson(panel->settings().value("filter").toObject())
                     .project.include;
@@ -127,7 +128,7 @@ private slots:
         for (const char *type : {"sessions", "counts", "activity", "notifications", "hours"}) {
             panel = live->make(type, {});
             show();
-            QSignalSpy changed(panel.get(), &PanelWidget::lookChanged);
+            QSignalSpy changed(panel.get(), &mirante::PanelWidget::lookChanged);
             bool hasTitle = true;
             inDialog("panelSettingsDialog", [&](QWidget *dialog) {
                 hasTitle = dialog->findChild<QLineEdit *>("panelTitle");
@@ -144,14 +145,15 @@ private slots:
                 before = title->text();
                 placeholder = title->placeholderText();
                 title->setText(" Yours ");
-                dialog->findChild<ColorChooser *>("panelColor")->setColor("#EC4899");
+                dialog->findChild<mirante::ColorChooser *>("panelColor")->setColor("#EC4899");
                 qobject_cast<QDialog *>(dialog)->accept();
             });
             panel->edit();
             QCOMPARE(before, QStringLiteral("Mine"));
             QCOMPARE(placeholder, QString());
             QCOMPARE(changed.size(), 1);
-            QCOMPARE(changed.first().first().value<PanelLook>(), (PanelLook{"Yours", "#ec4899"}));
+            QCOMPARE(changed.first().first().value<mirante::PanelLook>(),
+                     (mirante::PanelLook{"Yours", "#ec4899"}));
             panel.reset();
         }
     }
@@ -169,6 +171,40 @@ private slots:
         // A change does not move the ones beside it.
         const QSize size = chip.sizeHint();
         chip.setChoice(Any);
+        QCOMPARE(chip.sizeHint(), size);
+    }
+
+    // docs/pills.md, "In filters".
+    void filterIcons()
+    {
+        ChosenLook chosen;
+        chosen.field = "project";
+        chosen.value = "example/shop";
+        chosen.look.icon = "rocket";
+        live->board().setLook(chosen);
+        QVERIFY(live->connect());
+        const FilterForm form(live->data(), {});
+        const auto iconOf = [&form](const QString &field, const QString &value) {
+            return chipOf(form, field, value)->pillIcon();
+        };
+        QCOMPARE(iconOf("filterProject", "example/shop").chosenIcon, QStringLiteral("rocket"));
+        QCOMPARE(iconOf("filterProject", "example/site").chosenIcon, QString());
+        QCOMPARE(iconOf("filterProject", "example/site").icon, icons::Icon::Project);
+        QCOMPARE(iconOf("filterMachine", "laptop").icon, icons::Icon::Machine);
+        QCOMPARE(iconOf("filterActive", "now").icon, icons::Icon::ActiveNow);
+        const AttentionChoice &first = live->data().attention().switches.first();
+        QCOMPARE(iconOf("filterSwitches", first.id).chosenIcon, first.icon);
+        // They have a color.
+        QVERIFY(!filtericons::hasIcon(iconOf("filterStatus", "ended")));
+        QVERIFY(!filtericons::hasIcon(iconOf("filterCategory", "")));
+
+        // It has room of its own, and a click moves nothing.
+        ValueChip chip("shop", "shop");
+        const int without = chip.sizeHint().width();
+        chip.setPillIcon(iconOf("filterProject", "example/shop"));
+        const QSize size = chip.sizeHint();
+        QVERIFY(size.width() > without);
+        chip.click();
         QCOMPARE(chip.sizeHint(), size);
     }
 
@@ -550,7 +586,7 @@ private slots:
         SessionLayoutSet set;
         const QString calm = set.add("Calm & quiet", {.summary = false});
         live->data().layouts().change(set);
-        const QSignalSpy changed(panel.get(), &PanelWidget::settingsChanged);
+        const QSignalSpy changed(panel.get(), &mirante::PanelWidget::settingsChanged);
         QMenu menu;
         panel->fillCellMenu(&menu);
         const auto *layouts = menu.findChild<QMenu *>("layouts");
@@ -589,7 +625,7 @@ private slots:
         live->data().layouts().change(set);
         const auto named = live->make("sessions", {{"layout", mine}});
         const auto other = live->make("sessions", {{"layout", "full"}});
-        const auto modelOf = [](const PanelWidget &sessionPanel) {
+        const auto modelOf = [](const mirante::PanelWidget &sessionPanel) {
             return sessionPanel.findChild<SessionListModel *>();
         };
         const auto change = [&](QDialogButtonBox::StandardButton answer) {

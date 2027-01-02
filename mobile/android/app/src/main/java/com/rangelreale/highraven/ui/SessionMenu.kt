@@ -108,6 +108,7 @@ internal fun WithSessionMenu(
     var openFor by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
     var openAt by rememberSaveable(details?.id) { mutableStateOf(SheetPart.Menu) }
     var noteFor by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
+    var renameFor by rememberSaveable(details?.id) { mutableStateOf<String?>(null) }
     var pill by rememberSaveable(details?.id) { mutableStateOf<PillOwner?>(null) }
     fun open(session: Session, part: SheetPart) {
         openAt = part
@@ -140,13 +141,16 @@ internal fun WithSessionMenu(
     val noted = find(noteFor)
     LaunchedEffect(noteFor, noted == null) { if (noted == null) noteFor = null }
     if (noted != null) NoteDialog(noted, board, menu) { noteFor = null }
+    val renamed = find(renameFor)
+    LaunchedEffect(renameFor, renamed == null) { if (renamed == null) renameFor = null }
+    if (renamed != null) TitleDialog(renamed, board, menu) { renameFor = null }
     val session = find(openFor)
     // It can have been archived elsewhere meanwhile. The menu does not come back with it.
     LaunchedEffect(openFor, session == null) { if (session == null) openFor = null }
     if (session != null) {
         val onPill = { owner: PillOwner -> pill = owner }.takeIf { setLook != null }
         CompositionLocalProvider(LocalAttention provides board.data.attention) {
-            SessionSheet(session, board, menu, openAt, onPill, { noteFor = session.id }) { openFor = null }
+            SessionSheet(session, board, menu, openAt, onPill, { noteFor = session.id }, { renameFor = session.id }) { openFor = null }
         }
     }
 }
@@ -194,6 +198,7 @@ internal fun changeText(
                 0L -> resources.getString(R.string.category_none_done, title)
                 else -> resources.getString(R.string.category_done, categories.nameOf(id), title)
             }
+            is SessionChange.SetTitle -> resources.getString(if (change.title != null) R.string.renamed_done else R.string.title_restored_done, title)
             is SessionChange.SetAside -> resources.getString(if (change.wait != null) R.string.aside_done else R.string.taken_back_done, title)
             is SessionChange.SetLevel -> when (change.note) {
                 null -> resources.getString(R.string.level_done, Texts.level(attention, change.level.id), title)
@@ -263,6 +268,7 @@ internal fun ChangeUnderWay(session: Session) {
 private fun underWayText(change: SessionChange) = when (change) {
     is SessionChange.Archive -> if (change.isArchived) R.string.archiving else R.string.unarchiving
     is SessionChange.SetCategory -> R.string.setting_category
+    is SessionChange.SetTitle -> if (change.title != null) R.string.renaming else R.string.restoring_title
     is SessionChange.SetAside -> if (change.wait != null) R.string.setting_aside else R.string.taking_back
     is SessionChange.SetLevel -> if (change.note == null) R.string.setting_level else R.string.setting_note
     is SessionChange.SetSwitch -> if (change.isOn) R.string.setting_switch else R.string.clearing_switch
@@ -323,6 +329,7 @@ private fun SessionSheet(
     openAt: SheetPart,
     onPill: ((PillOwner) -> Unit)?,
     onNote: () -> Unit,
+    onRename: () -> Unit,
     onClosed: () -> Unit,
 ) {
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -398,6 +405,7 @@ private fun SessionSheet(
                             if (session.isArchived) R.drawable.ic_show else R.drawable.ic_hide,
                         ) { change(SessionChange.Archive(!session.isArchived)) }
                     }
+                    if (board.data.canRename) TitleItems(session, isEnabled, onRename = { leave(onRename) }, ::change)
                     MenuItem(stringResource(R.string.category_choose), categoryText(session), isEnabled, R.drawable.ic_category, leadsOn = true) { part = SheetPart.Categories }
                     if (pills.isNotEmpty()) {
                         MenuItem(stringResource(R.string.pill_choose), stringResource(R.string.pill_choose_text), board.isLive, R.drawable.ic_pill, leadsOn = true) { part = SheetPart.Pills }

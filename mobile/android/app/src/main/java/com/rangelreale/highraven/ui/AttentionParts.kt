@@ -3,6 +3,7 @@ package com.rangelreale.highraven.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,13 +90,17 @@ internal fun ChoiceIcon(id: String, tint: Color, modifier: Modifier = Modifier, 
 }
 
 /** It has [AttentionMarks]. */
-internal val Session.hasMarks: Boolean get() = attention != null || switches.isNotEmpty()
+internal val Session.hasMarks: Boolean get() = isRenamed || attention != null || switches.isNotEmpty()
 
-/** In a row, after its title: the icon of the level, but for the default one, and those of the switches that are on. TalkBack has their names. */
+/** In a row, after its title: a pencil when the title is mine, the icon of the level, but for the default one, and those of the switches that are on. TalkBack has their names. */
 @Composable
 internal fun AttentionMarks(session: Session, look: SessionLook, now: Instant) {
     val choices = LocalAttention.current
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    if (session.isRenamed) {
+        val said = renamedText(session)
+        RenamedIcon(Modifier.semantics { contentDescription = said })
+    }
     session.attention?.let {
         // The note has a line of its own, where the look has one.
         val said = stringResource(R.string.attention_spoken, Texts.attention(choices, if (look.summary) it.copy(note = "") else it, now))
@@ -107,28 +112,30 @@ internal fun AttentionMarks(session: Session, look: SessionLook, now: Instant) {
     }
 }
 
-/** On the page of a session: what its row has as icons, in words. The page's menu changes it. */
+/** On the page of a session: what its row has as icons, in words. What each does is under "About", and the page's menu changes it. */
 @Composable
 internal fun AttentionOnPage(session: Session, now: Instant) {
     val choices = LocalAttention.current
     if (!session.hasMarks) return
-    Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        session.attention?.let { InWords(choices.levelOf(it), Texts.attention(choices, it, now)) }
-        for (id in session.switches) InWords(choices.switchOf(id), Texts.switchName(choices, id))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (session.isRenamed) InWords(renamedText(session)) { RenamedIcon() }
+        session.attention?.let { InWords(Texts.attention(choices, it, now), choices.levelOf(it)) }
+        for (id in session.switches) InWords(Texts.switchName(choices, id), choices.switchOf(id))
     }
 }
 
 @Composable
-private fun InWords(choice: AttentionChoice?, text: String) {
-    val style = MaterialTheme.typography.bodyMedium
-    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun InWords(text: String, choice: AttentionChoice?) =
+    InWords(text) { ChoiceIcon(choice, MaterialTheme.colorScheme.onSurfaceVariant, size = 14.sp) }
+
+@Composable
+private fun InWords(text: String, icon: @Composable () -> Unit) {
+    val style = MaterialTheme.typography.bodySmall
+    Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toDp() }), contentAlignment = Alignment.Center) {
-            ChoiceIcon(choice, MaterialTheme.colorScheme.onSurfaceVariant, size = 16.sp)
+            icon()
         }
-        Column {
-            Text(text, style = style)
-            if (!choice?.about.isNullOrEmpty()) SmallText(choice.about, maxLines = Int.MAX_VALUE)
-        }
+        SmallText(text, maxLines = Int.MAX_VALUE)
     }
 }
 
@@ -232,7 +239,7 @@ internal fun NoteDialog(session: Session, board: BoardState, menu: SessionMenu, 
                     Modifier.fillMaxWidth().focusRequester(focus),
                     label = { Text(stringResource(R.string.attention_note_title)) },
                     placeholder = { Text(stringResource(R.string.attention_note_hint)) },
-                    supportingText = { Text(stringResource(R.string.attention_note_length, note.text.length, SessionAttention.MAX_NOTE)) },
+                    supportingText = { Text(stringResource(R.string.characters_of, note.text.length, SessionAttention.MAX_NOTE)) },
                     trailingIcon = {
                         if (note.text.isNotEmpty()) {
                             IconButton({ note = TextFieldValue() }) { Icon(painterResource(R.drawable.ic_clear), stringResource(R.string.attention_note_clear)) }

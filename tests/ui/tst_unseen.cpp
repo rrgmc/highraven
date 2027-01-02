@@ -367,7 +367,7 @@ private:
     }
     void addDetails()
     {
-        PanelWidget *made = live->make("details").release();
+        mirante::PanelWidget *made = live->make("details").release();
         m_window->layout()->addWidget(made);
         made->show();
         made->setDashboardPanels({{"list", "Sessions", panel.get()}, {"details", "", made}});

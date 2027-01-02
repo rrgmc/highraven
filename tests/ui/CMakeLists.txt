@@ -1,5 +1,5 @@
 highraven_add_test(tst_dashboardfiles
-    SOURCES tst_dashboardfiles.cpp ../dashboard/FakePanels.h
+    SOURCES tst_dashboardfiles.cpp FakePanels.h
     LIBRARIES highraven_ui)
 
 highraven_add_test(tst_listlayouts SOURCES tst_listlayouts.cpp LIBRARIES highraven_ui)
@@ -33,7 +33,9 @@ highraven_add_test(tst_linktemplates SOURCES tst_linktemplates.cpp LIBRARIES hig
 
 highraven_add_test(tst_openplan SOURCES tst_openplan.cpp LIBRARIES highraven_ui)
 
-highraven_add_test(tst_repositorypages SOURCES tst_repositorypages.cpp LIBRARIES highraven_ui)
+highraven_add_test(tst_repositorypages
+    SOURCES tst_repositorypages.cpp InMemoryPanels.h
+    LIBRARIES highraven_ui highraven_collector_core highraven_test_samples)
 
 highraven_add_test(tst_commandbutton SOURCES tst_commandbutton.cpp LIBRARIES highraven_ui)
 
@@ -58,7 +60,7 @@ highraven_add_test(tst_noticecases
     LIBRARIES highraven_ui highraven_shared_cases)
 
 highraven_add_test(tst_hiding
-    SOURCES tst_hiding.cpp RealPanels.h ../dashboard/FakePanels.h ../platform_gui/FakeHotkey.h
+    SOURCES tst_hiding.cpp RealPanels.h FakePanels.h ../platform_gui/FakeHotkey.h
         ../tray/FakeTrayPlace.h
     LIBRARIES highraven_ui)
 
@@ -68,7 +70,7 @@ highraven_add_test(tst_windowcolor
 
 if(WIN32)
     highraven_add_test(tst_minimizing
-        SOURCES tst_minimizing_windows.cpp ../dashboard/FakePanels.h ../platform_gui/FakeHotkey.h
+        SOURCES tst_minimizing_windows.cpp FakePanels.h ../platform_gui/FakeHotkey.h
             ../tray/FakeTrayPlace.h
         LIBRARIES highraven_ui)
 endif()
@@ -78,7 +80,7 @@ highraven_add_test(tst_collectormenu
     LIBRARIES highraven_ui)
 
 highraven_add_test(tst_mainwindow
-    SOURCES tst_mainwindow.cpp ../dashboard/FakePanels.h
+    SOURCES tst_mainwindow.cpp FakePanels.h
     LIBRARIES highraven_ui)
 
 # The real panels, over the in-memory synchronous Board backend (no loopback HTTPS/TLS server).

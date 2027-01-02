@@ -42,6 +42,24 @@ function(highraven_harden target)
     endif()
 endfunction()
 
+# The sanitizers of HIGHRAVEN_SANITIZE, when there are any.
+function(highraven_sanitize target)
+    if(NOT HIGHRAVEN_SANITIZE)
+        return()
+    endif()
+    target_compile_options(${target} PRIVATE
+        -fsanitize=${HIGHRAVEN_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+    # Functions and lines are all that the reports use. With the types and variables too, the
+    # test programs fill the disk of a runner.
+    target_compile_options(${target} PRIVATE -g1)
+    target_link_options(${target} PRIVATE -fsanitize=${HIGHRAVEN_SANITIZE})
+    # With this sanitizer gcc 14 takes an empty std::optional for one whose value is read, even
+    # right after a check. The builds without it still have the warning.
+    if(HIGHRAVEN_SANITIZE MATCHES "thread" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(${target} PRIVATE -Wno-maybe-uninitialized)
+    endif()
+endfunction()
+
 function(highraven_compile_options target)
     highraven_harden(${target})
     if(MSVC)
@@ -55,19 +73,7 @@ function(highraven_compile_options target)
     if(HIGHRAVEN_WARNINGS_AS_ERRORS)
         set_target_properties(${target} PROPERTIES COMPILE_WARNING_AS_ERROR ON)
     endif()
-    if(HIGHRAVEN_SANITIZE)
-        target_compile_options(${target} PRIVATE
-            -fsanitize=${HIGHRAVEN_SANITIZE} -fno-omit-frame-pointer -fno-sanitize-recover=all)
-        # Functions and lines are all that the reports use. With the types and variables too, the
-        # test programs fill the disk of a runner.
-        target_compile_options(${target} PRIVATE -g1)
-        target_link_options(${target} PRIVATE -fsanitize=${HIGHRAVEN_SANITIZE})
-        # With this sanitizer gcc 14 takes an empty std::optional for one whose value is read, even
-        # right after a check. The builds without it still have the warning.
-        if(HIGHRAVEN_SANITIZE MATCHES "thread" AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-            target_compile_options(${target} PRIVATE -Wno-maybe-uninitialized)
-        endif()
-    endif()
+    highraven_sanitize(${target})
 endfunction()
 
 # highraven_add_library(<target> <sources>...)

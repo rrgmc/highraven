@@ -1,6 +1,6 @@
 #include "ui/style/Icons.h"
 
-#include "look/LineIcons.h"
+#include "mirante/look/LineIcons.h"
 #include "ui/style/IconLibrary.h"
 
 #include <QHash>
@@ -12,6 +12,14 @@
 
 namespace highraven::icons
 {
+
+// What draws on the grid, from the library of the dashboards.
+using mirante::icons::dot;
+using mirante::icons::grid;
+using mirante::icons::line;
+using mirante::icons::LineIcon;
+using mirante::icons::LineIconEngine;
+using mirante::icons::paintLines;
 
 namespace
 {
@@ -118,16 +126,16 @@ void draw(QPainter *p, Icon which)
         p->drawLine(QPointF(8.4, 2.2), QPointF(8.4, 9.8));
         break;
     case Icon::AddPanel:
-        icons::draw(p, LineIcon::AddPanel);
+        mirante::icons::draw(p, LineIcon::AddPanel);
         break;
     case Icon::Maximize:
-        icons::draw(p, LineIcon::Maximize);
+        mirante::icons::draw(p, LineIcon::Maximize);
         break;
     case Icon::Restore:
-        icons::draw(p, LineIcon::Restore);
+        mirante::icons::draw(p, LineIcon::Restore);
         break;
     case Icon::More:
-        icons::draw(p, LineIcon::Menu);
+        mirante::icons::draw(p, LineIcon::Menu);
         break;
     case Icon::Detach:
         window(p, false);
@@ -294,7 +302,7 @@ void draw(QPainter *p, Icon which)
         }
         break;
     case Icon::Unknown:
-        icons::draw(p, LineIcon::Unknown);
+        mirante::icons::draw(p, LineIcon::Unknown);
         break;
     case Icon::Project:
         p->drawPolygon(

@@ -17,7 +17,7 @@ What was seen on real devices is in [platforms.md](platforms.md#phones-and-table
 | Dashboards | None. [Saved views](#views) take their place | Decided |
 | Main screen | [Views](#views): tabs of my own with one panel each. The first is [Now](#the-view-now), until I change it. A page Now with cards, which had no filter, was given up in December 2026 | Decided |
 | Where views are kept | On each device, with no sync | Decided |
-| What a viewer may change | Archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, and change [the look of a pill](pills.md), nothing else | Decided |
+| What a viewer may change | Archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, [rename it](protocol.md#my-own-titles), and change [the look of a pill](pills.md), nothing else | Decided |
 | Notifications | The apps show them by themselves: on Android also when closed, with a background service; on iOS only while open, with ntfy as an option for the rest | Decided |
 | Answering a question | In the agent's own app, which [a button](design.md#opening-a-session-in-its-own-app) opens | Decided |
 | While I am at a computer | A setting of the collector: [always, or only when away](#only-when-away) | Decided |
@@ -233,8 +233,9 @@ Their values were chosen on pictures of a busy day on a phone and a tablet, and 
 
 ### A session
 
-From the top: the state and its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, with the percentage and the time left in large numbers, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
+From the top: the title in bold, the state with since when and what the session waits for, its level and switches, and the pills, as on [the desktop](design.md#session-details). Then its question in full, with the names of [its answers](protocol.md#questions), or [why its turn failed](protocol.md#why-a-turn-failed), as far as it is known, the summary, the progress that it reported, with the percentage and the time left in large numbers, the repositories with their pull requests and checks, working time, tokens, and the timeline. A pull request or a failing check opens in the browser.
 
+- **The pills** are the project, the account, the agent and the machine, all of them, whatever the [layout](#session-layouts) of the lists hides. Each looks as [the collector has it](pills.md).
 - **The subagents** have [the desktop's lines](design.md#session-details): what each does, its type, its effort and how long it works, under the one that started it. `tests/cases/subagents.json` has the shared rules.
 - **The cache** has its line under the tokens, and the effort stands after the model, as on the desktop.
 - **The timeline** tells [what happened](design.md#the-timeline) under a strip of the day, by the desktop's rules (`tests/cases/timeline.json`).
@@ -251,7 +252,7 @@ From the top: the state and its question in full, with the names of [its answers
   - **The session's ID finds the notification,** which has [a hash of it](claude-code.md#remote-control). When there is none, the link opens as before.
   - iOS lets no app see the notifications of another.
 
-The menu has **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. Only there is **Hide** ([the archive](design.md#hiding-a-session)), as it would hide the page's own session. As on the desktop, the row changes when the collector says so, not before.
+The menu has **Set Aside** for a session that needs me, [**Attention** and the switches](#attention), [**Rename…**](#renaming-a-session), **Category** and **Customize Pills**, the [changes a viewer may make](#what-a-viewer-may-do). A long press on a row has them too, and so has the list of actions of TalkBack and VoiceOver. Only there is **Hide** ([the archive](design.md#hiding-a-session)), as it would hide the page's own session. As on the desktop, the row changes when the collector says so, not before.
 
 - **On its way,** the row and the details say "Hiding…", and the session takes no second change until that one ends.
 - **Set Aside** takes the session [out of what needs me](design.md#setting-a-session-aside) until it asks something new. **Take Back** then takes its place. If the session waits for something else by now, nothing is changed and a message says so.
@@ -261,6 +262,16 @@ The menu has **Set Aside** for a session that needs me, [**Attention** and the s
 - **The category is of this session alone,** and the choice says so. A project's default is only named, as what the session has without a category of its own: a viewer [may not change it](#what-a-viewer-may-do).
 - **The details of a hidden session** have **Unhide**, at the top and in the menu.
 
+#### Renaming a session
+
+A title of my own works [as on the desktop](design.md#renaming-a-session): only High Raven has it, and every device shows it. What a typed title asks for is a shared rule, with its cases in `tests/cases/mobile/rename.json`.
+
+- **Rename…** opens a page or a dialog with the current title, a count up to 80 characters and a button that clears it. An empty title, or the agent's own, restores the original one. The same title again changes nothing, also when the agent has changed its own meanwhile. A character of Unicode counts as one, as at the collector, and what is too long is cut as one types or pastes.
+- **Restore original title** is below it for a session that I renamed, and has the title that comes back as its second line. Neither offers Undo, as the menu has the way back.
+- **A small pencil** is the first of the icons after the title of a row, in every layout. The details say "Renamed, was “…”" below the title, and have **Original title** under **About**. TalkBack and VoiceOver say it for a row too, and VoiceOver has both commands as actions of the row.
+- **The search finds both titles.**
+- **An older collector** does not have the request, and then neither command shows. The apps [find out](protocol.md#my-own-titles) each time they load the board, and the last copy on the device keeps the answer.
+
 #### Attention
 
 The [levels and the switches](design.md#setting-a-session-aside) of a session work as on the desktop, and all of them are [the collector's list](protocol.md#attention): the apps name none of them. A collector that has no list offers none of this.
@@ -269,7 +280,7 @@ The [levels and the switches](design.md#setting-a-session-aside) of a session wo
 - **The note** has a page or a dialog of its own, with a count up to 200 characters. An empty note is removed. If the level ends while one writes, it says so and saves nothing.
 - **A message after a change of the level offers no Undo,** as the former level would begin anew: it would leave out what the session asks now. iOS offers it when the session had the default level before, which has nothing to begin anew.
 - **A row** has the icon of the level, but for the default one, and of each switch that is on, such as the star of a favorite, after the title, in every layout: after the project where that stands there, and before the badge "New", so they stay in place once the session is seen. *Why not with the badges* (December 2026): beside a title next to the circle, the star was often the only one of them, and had a line to itself. The note has the place of the summary, with the age of the level, also below a question or a progress, where the [layout](#session-layouts) shows summaries. A row that the level dims is gray, and what the level leaves out has no edge and no strong color. An icon that the app does not have shows as a flag.
-- **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", with what the level does, and the same for the switches. The menu of the page changes it.
+- **The details** say it in words below the title: "On Hold for 12 days: waits for the design team", and the same for the switches, each with its icon. What each does is further down, under **About**. The menu of the page changes it.
 - **TalkBack and VoiceOver** say "Attention: On Hold for 12 days" and "Marked as Ongoing" for a row, with the note, also where the layout shows none. VoiceOver has each other level, the note and the switches as actions of the row, such as "Attention: Muted" and "Turn on Ongoing".
 - **In the form of a view,** "Attention" and "Marked as" are under **Status**, and "Attention" is among the groups. So a view can show only the favorites, or leave them out.
 - **What a level leaves out** counts nowhere: not in the heading of a group, and not in a view of only what needs me. A notification for it goes as if the session was set aside.
@@ -328,7 +339,7 @@ Built. Decided by its token in `AccessList`, as for the others, with [each reque
 | read sessions, histories, categories, the names of accounts, [the looks of pills](pills.md), the activity, the hours, the usage of the accounts and the forges' troubles | send events |
 | follow the live stream, with its notices, or the notices alone | claim notices, so it never counts as [the computer in use](collector.md#the-computer-in-use) |
 | say that it [follows](protocol.md#following) this collector | read or change the settings |
-| archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
+| archive a session, set it aside, set its [level and switches](protocol.md#attention), set its category, [rename it](protocol.md#my-own-titles), change [the look of a pill](pills.md) | change the categories themselves, or a project's default |
 | remove itself | get, add, change or remove a token for GitHub or GitLab |
 | | see, pair or remove other machines |
 

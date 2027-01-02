@@ -40,6 +40,9 @@ highraven_add_test(tst_aside
 highraven_add_test(tst_seen
     SOURCES tst_seen.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)
+highraven_add_test(tst_titles
+    SOURCES tst_titles.cpp Events.h TestBoard.h
+    LIBRARIES highraven_collector_core)
 highraven_add_test(tst_seenmarks
     SOURCES tst_seenmarks.cpp Events.h TestBoard.h
     LIBRARIES highraven_collector_core)

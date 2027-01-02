@@ -3,7 +3,7 @@
 #include "../collector/TestServer.h"
 #include "PanelTestHelpers.h"
 #include "RealPanels.h"
-#include "look/AppStyle.h"
+#include "mirante/look/AppStyle.h"
 #include "support/Wait.h"
 #include "ui/data/RowModel.h"
 #include "ui/rows/RowListView.h"
@@ -41,9 +41,11 @@ struct LivePanels {
         return waitUntil([this] { return panels.data.isLive(); },
                          std::chrono::seconds(30)); // a busy computer
     }
-    std::unique_ptr<PanelWidget> make(const QString &type, const QJsonObject &settings = {})
+    std::unique_ptr<mirante::PanelWidget> make(const QString &type,
+                                               const QJsonObject &settings = {})
     {
-        std::unique_ptr<PanelWidget> panel(panels.registry.type(type).createWidget(nullptr));
+        std::unique_ptr<mirante::PanelWidget> panel(
+            panels.registry.type(type).createWidget(nullptr));
         panel->setSettings(settings);
         return panel;
     }

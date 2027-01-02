@@ -78,6 +78,8 @@ QString usageTrouble(UsageReading::Trouble trouble, const QString &agent);
 
 // After the title of a session with news: "New".
 QString newBadge();
+// Of a session that I renamed: "Renamed, was “Fix the cart”".
+QString renamed(const Session &session);
 // In full: "New since you last looked".
 QString unseen();
 // The same with the time of the oldest of it: "New since you last looked (news from 14:02)".
@@ -100,6 +102,9 @@ QString filter(const SessionFilter &filter, const AttentionChoices &choices,
 struct FilterPart {
     QString text;
     bool isLeftOut = false;
+    // Where it comes from, as the filter has it. Null for one that is no value of a field.
+    SessionFilter::Field SessionFilter::*field = nullptr;
+    QString value = {};
 
     bool operator==(const FilterPart &) const = default;
 };

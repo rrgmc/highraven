@@ -141,7 +141,7 @@ The wire is in [protocol.md](protocol.md#how-a-secondary-copies).
 
 ### Sessions' marks
 
-Archiving a session, giving it a category, saying [how much it may disturb me](protocol.md#attention), or [looking at it](collector.md#seen-and-unseen) is not a setting, and I want to tidy the board on a trip too. So these marks can be changed on a secondary:
+Archiving a session, giving it a category, [renaming it](protocol.md#my-own-titles), saying [how much it may disturb me](protocol.md#attention), or [looking at it](collector.md#seen-and-unseen) is not a setting, and I want to tidy the board on a trip too. So these marks can be changed on a secondary:
 
 - Each mark made by hand has its time. A secondary sends its own when the primary is back, and takes the primary's for the sessions it has. **The latest one counts,** of each kind for itself, and a tie goes to the primary's. A primary whose mark wins over one that a secondary sent gives its own again, so that both end the same.
 - Only for sessions of its own computer: those whose machine has the name that the computer was paired with, and never one that had an event with another computer's token ([why](#a-secondary-for-other-computers)).
@@ -154,7 +154,7 @@ Archiving a session, giving it a category, saying [how much it may disturb me](p
 | Request, on the primary, for a secondary only | What |
 |---|---|
 | `GET /marks?since=…` | the marks of the sessions of its computer that changed since then |
-| `POST /marks` | `{"marks": [{"session", "at", "archived", "category", "attention", "switch", "seen"}]}`, answers which sessions it does not know |
+| `POST /marks` | `{"marks": [{"session", "at", "archived", "category", "attention", "switch", "seen", "title"}]}`, answers which sessions it does not know |
 
 The wire, and what a secondary keeps for it, are in [protocol.md](protocol.md#marks).
 

@@ -10,12 +10,16 @@ class QLineEdit;
 class QMainWindow;
 class QTimer;
 
+namespace mirante
+{
+class DashboardDisplay;
+class PanelRegistry;
+} // namespace mirante
+
 namespace highraven
 {
 
 class CollectorData;
-class DashboardDisplay;
-class PanelRegistry;
 class UsagePopup;
 
 // The row over a window's tabs: the commands used most, the quick filters, and the search over
@@ -31,8 +35,9 @@ class AppToolBar : public QToolBar
 
 public:
     // Without the usage of the accounts when the registry has no panel for it.
-    AppToolBar(CollectorData &data, const PanelRegistry &registry, DashboardDisplay &display,
-               QMainWindow *window, ToolBarLook look = systemToolBarLook());
+    AppToolBar(CollectorData &data, const mirante::PanelRegistry &registry,
+               mirante::DashboardDisplay &display, QMainWindow *window,
+               ToolBarLook look = systemToolBarLook());
 
     // Another command, after those it has and before the switches.
     void addCommand(QAction *action);
@@ -72,8 +77,8 @@ private:
     void showSearch();
 
     CollectorData &m_data;
-    const PanelRegistry &m_registry;
-    DashboardDisplay &m_display;
+    const mirante::PanelRegistry &m_registry;
+    mirante::DashboardDisplay &m_display;
     const ToolBarLook m_look;
     QuickFilters *m_filters = nullptr;
     QLineEdit *m_field = nullptr;

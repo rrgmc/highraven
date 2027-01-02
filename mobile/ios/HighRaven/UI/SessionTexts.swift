@@ -18,6 +18,15 @@ extension String {
 extension Session {
     var shownTitle: String { title.isEmpty ? "(no title)" : title }
 
+    /// What its agent calls a session that I renamed.
+    var shownOriginalTitle: String { originalTitle.isEmpty ? "(no title)" : originalTitle }
+
+    /// What the pencil says. Nil for one that I did not rename.
+    var renamedText: String? {
+        guard isRenamed else { return nil }
+        return originalTitle.isEmpty ? "Renamed, had no title" : "Renamed, was “\(originalTitle)”"
+    }
+
     /// "Client work (the project's default)"
     var categoryText: String {
         if category.id == 0 { return Texts.uncategorized }

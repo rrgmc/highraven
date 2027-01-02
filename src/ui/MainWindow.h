@@ -9,18 +9,22 @@
 
 #include <memory>
 
+namespace mirante
+{
+class DashboardDisplay;
+class DashboardStore;
+class LockState;
+class PanelRegistry;
+} // namespace mirante
+
 namespace highraven
 {
 
 class Autostart;
 class CollectorData;
-class DashboardDisplay;
-class DashboardStore;
 class GlobalHotkey;
-class LockState;
 class Notices;
 class PageTabs;
-class PanelRegistry;
 
 // The main window: a row of tabs over the current dashboard (docs/design.md, "Dashboards"). It
 // holds the dashboards, and the windows that were detached from it.
@@ -31,8 +35,8 @@ class MainWindow : public QMainWindow
 public:
     // Reads the dashboards, or makes the first one. The registry and the data must outlive the
     // window. Without data there is no button for the collector.
-    MainWindow(const AppPaths &paths, const PanelRegistry &registry, CollectorData *data = nullptr,
-               QWidget *parent = nullptr);
+    MainWindow(const AppPaths &paths, const mirante::PanelRegistry &registry,
+               CollectorData *data = nullptr, QWidget *parent = nullptr);
     ~MainWindow() override;
 
     // Lets the app hide, as the user's settings say (docs/design.md, "Hiding to the tray"), and
@@ -57,9 +61,9 @@ public:
     // Writes everything now: the program is about to end, with no window closing first.
     void save();
 
-    DashboardStore &store() const;
-    LockState &locks() const;
-    DashboardDisplay &display() const;
+    mirante::DashboardStore &store() const;
+    mirante::LockState &locks() const;
+    mirante::DashboardDisplay &display() const;
     // The tabs after those of the dashboards.
     PageTabs &pageTabs() const;
     // Quit and About, for the menu bar that the other windows have on macOS.
