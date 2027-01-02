@@ -592,8 +592,8 @@ private slots:
         summary.summarySource = SummarySource::Manual;
         summary.everySeconds = 600;
         summary.until = live->now() + 1h;
-        live->board().apply(
-            {script.start(live->now() - 30min), script.turn(live->now() - 10min), summary});
+        const Event start = script.start(live->now() - 30min);
+        live->board().apply({start, script.turn(live->now() - 10min), summary});
         QTRY_VERIFY(live->data().find(script.key()));
         QTRY_COMPARE(live->data().find(script.key())->session.summary, summary.summary);
         SessionDetails *details = live->windows.open(script.key());
@@ -606,7 +606,13 @@ private slots:
             return all;
         };
         using Kind = TimelineRow::Kind;
-        const QList<Kind> withLine{Kind::Day, Kind::Entry, Kind::Look, Kind::Entry};
+        QList<Kind> withLine{Kind::Day, Kind::Entry, Kind::Look, Kind::Entry};
+        QList<Kind> without{Kind::Day, Kind::Entry, Kind::Entry};
+        // Just after midnight, the start has the heading of the day before.
+        if (texts::dayOf(start.time) != texts::dayOf(summary.time)) {
+            withLine.insert(3, Kind::Day);
+            without.insert(2, Kind::Day);
+        }
         QTRY_COMPARE(kinds(), withLine);
         QCOMPARE(details->findChild<QLabel *>("summary")->text(), summary.summary);
         const QString note = details->findChild<QLabel *>("summaryNote")->text();
@@ -623,7 +629,6 @@ private slots:
         QTRY_VERIFY(!closed);
         details = live->windows.open(script.key());
         QVERIFY(waitForWindowExposed(details));
-        const QList<Kind> without{Kind::Day, Kind::Entry, Kind::Entry};
         QTRY_COMPARE(kinds(), without);
     }
 
