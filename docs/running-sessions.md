@@ -1,6 +1,6 @@
 # Running sessions in High Raven
 
-Status: research, written 2026-12-25, with [answering from the board](#answering-from-the-board) extended on 2026-12-26. **Not planned, and not to be built in the short term.** Nothing here was tried: it comes from the documentation, the terms and the source code of others, read on those days.
+Status: research, written 2026-12-25, with [answering from the board](#answering-from-the-board) extended on 2026-12-26 and 2027-01-02. **Not planned, and not to be built in the short term.** Nothing here was tried: it comes from the documentation, the terms and the source code of others, read on those days.
 
 The question: what would it take for High Raven to run full sessions, with all their output, my prompts, the approvals and the answers to questions, and without a terminal window? Would it need private interfaces, and is it allowed?
 
@@ -47,11 +47,11 @@ A smaller step, without running any session: I answer a question or an approval 
 |---|---|---|
 | Allow or deny an approval | [yes](https://code.claude.com/docs/en/hooks) | yes |
 | Answer `AskUserQuestion` | yes | yes |
-| Send a message | no: it runs only when the session does something | yes, at any time |
+| Send a message | yes, [in two ways](#with-a-hook-as-kith-does-it) | yes, at any time |
 | Stop a turn | no | yes |
-| Needs | nothing new | a mod in each config folder, Claude Code 2.1.287 or newer |
+| Needs | nothing new, and a second hook for messages to an idle session | a mod in each config folder, Claude Code 2.1.287 or newer |
 
-**With the hook** this breaks two of its rules. Today it never writes to stdout, and it never holds a session up. Here it would have to wait for me: Claude Code gives a command hook 600 s by default, and then goes on without its answer.
+**With the hook** this breaks two of its rules. Today it never writes to stdout, and it never holds a session up. Here it would have to wait for me: Claude Code gives a command hook 600 s by default, and then goes on without its answer. The hook's entry in the settings can name a longer time.
 
 **With a mod** it is done today by [agent-supervisor](https://github.com/mkh01/agent-supervisor) (MIT), whose [module](https://github.com/mkh01/agent-supervisor/blob/c910490a4127cd0c757766f412985e26f6f31c2d/mod/hooks/register.ts) was read on 2026-12-26 and not run. The calls are in [Mods](claude-code.md#acting-on-a-session).
 
@@ -59,6 +59,18 @@ A smaller step, without running any session: I answer a question or an approval 
 - **Nobody answers:** the server gives the request back after 35 s, and a question after 3 minutes, so that it can be answered in the terminal. It holds one only while its page is open on that session. A session without a window is held for as long as the page is open.
 - **It leaves some out:** plans to approve, and any request with more than 16,000 characters.
 - **A message or a stop** goes the other way. The mod asks its server every 1.2 s whether there is something to do. A stop names the turn that I saw, so it cannot end a later one.
+
+#### With a hook, as kith does it
+
+[kith](https://github.com/connorhriley/kith) (MIT) answers Claude Code and Codex with hooks alone. Its [code](https://github.com/connorhriley/kith/blob/1fbfb7733463d25b593af5f638a7b3cf0ea8c371/internal/hook/ask.go) and its [documentation](https://github.com/connorhriley/kith/blob/1fbfb7733463d25b593af5f638a7b3cf0ea8c371/docs/integrations.md) were read on 2027-01-02, and nothing was run.
+
+- **An approval, a question or a plan of Claude Code:** the hook for `PermissionRequest` waits for up to a day. By its changelog, Claude Code shows its own dialog meanwhile, and the first answer wins. No hook tells that I answered in Claude Code, so kith looks for the tool's result in the transcript and then lets go.
+- **An approval of Codex:** Codex shows nothing until the hook ends. So kith holds it only while another app is in front, and for two minutes at most. It gives it back at once when I go to Codex. The answer may have no field but `behavior`, or Codex refuses it.
+- **A message to a session that works** goes in with the `PostToolUse` of the next edit or command, as `additionalContext`, or with `Stop`, as the reason to go on.
+- **A message to an idle session** of Claude Code comes from a second hook for `Stop`, with [`asyncRewake`](claude-code.md#writing-the-hook-into-the-settings). It waits in the background, and ends with exit code 2 and the message on stderr when there is one.
+- **Each waiting hook is a process** that stays for as long as the session is idle or asks. kith ends it when the agent's process is gone.
+- **Nobody there:** it holds nothing for `claude -p` and `codex exec`, which would hang.
+- **An agent cannot answer for me:** kith looks at the programs above the one that sends an answer or a message. It refuses one that runs under an agent, and one without a terminal unless it is kith's own app. It says itself that a program written to get around this still could.
 
 #### What High Raven would need
 
@@ -71,12 +83,13 @@ A smaller step, without running any session: I answer a question or an approval 
 #### What has to be decided first
 
 - **Who may answer.** A forged answer or message runs a command on the computer. Today a paired device can only see the board and change marks and settings, so this needs a permission of its own for each device, off at first, and the [security review](security-review.md) again.
+- **An agent's own programs.** They run as the same user and can read the tokens of this computer. So an agent could approve its own request, unless the sender is checked, as [kith does](#with-a-hook-as-kith-does-it). That makes it harder and not impossible.
 - **What to begin with.** To deny, to stop a turn and to choose one of the answers that a question offers risk the least. To allow a command and to send free text risk the most.
-- **The other agents.** Codex can be answered through its [app-server](#the-interfaces). For Antigravity nothing was looked up.
+- **The other agents.** Codex can be answered through its [app-server](#the-interfaces), and an approval also [with a hook](#with-a-hook-as-kith-does-it). For Antigravity nothing was looked up.
 
 #### To check
 
-- Whether the terminal, the desktop app and VS Code show their own dialog while a hook or a mod holds the request. That agent-supervisor gives it back "to the terminal" suggests that they do not.
+- Whether the terminal, the desktop app and VS Code show their own dialog while a hook or a mod holds the request. For a hook kith says that Claude Code does. For a mod, that agent-supervisor gives it back "to the terminal" suggests that they do not. The [documentation](https://code.claude.com/docs/en/hooks) was not seen to say it.
 - What the session shows when it is answered from outside, and whether `session.state` still says `waiting`.
 - Whether a message that a mod sends as mine counts as mine for auto mode. By the API's description only one that answers my own press or command in that session does.
 
