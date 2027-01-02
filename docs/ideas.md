@@ -6,18 +6,19 @@ What could be worth building one day, and is not planned. Each idea says what it
 
 A small window over all others, at the top of the screen: a count for each state in its color, and a button for the session that needs me, which goes to it. A click on the rest opens the main window. It is for a computer with one screen, where a dashboard is not in sight.
 
-Seen in the same program, as its collapsed window.
+Seen in [VitalSignsStrip](https://github.com/avatorl/VitalSignsStrip), earlier ClaudeSessionMonitor, as its collapsed window.
 
 - **What it could reuse:** the numbers on [the Dock icon](design.md#the-numbers-on-the-dock-icon) count sessions through a filter already, and the strip could have a filter for each of its numbers in the same way.
 - **To decide:** whether it hides while another program fills the screen, where it goes with several monitors, and whether it is one more kind of dashboard window or a thing of its own.
 - **To check:** a window that stays on top on every Space of macOS, and on every virtual desktop of Windows.
+- **To keep in mind:** [M27](milestones.md#m27-a-session-list-under-an-icon), which is not decided either, would show a session list after a click on an icon. The strip would show its counts all the time.
 - **Why it waits:** the notifications, the tray icon and the numbers on the Dock icon tell most of it. It would be worth most on Windows, which has no such numbers.
 
 ## A notice when a limit is over
 
 A session that stopped at a usage limit says when it can go on: "5-hour limit, resets at 07:00". Nothing tells me when that time has come. One notice for the account could say it, with the sessions that wait for it: "The 5-hour limit is over. 3 sessions can go on."
 
-Coral goes further and can resume such agents by itself. High Raven only watches, so it would only tell.
+[Coral](https://github.com/subgentic/coral) goes further and can resume such agents by itself. High Raven only watches, so it would only tell.
 
 - **What is there already:** [why a turn failed](protocol.md#why-a-turn-failed), with the time when the limit is over. Nothing new leaves the machine.
 - **To decide:** whether it is on at first, and whether it stays silent when I have already gone on with all of them.
@@ -50,7 +51,7 @@ What follows is from the documentation and the source of [version 2.6.7](https:/
 - **To check:** whether an event comes twice, since a plugin may be loaded once for each project, and whether the desktop app uses the same server.
 - **To keep in mind:** a plugin is TypeScript or JavaScript that runs inside OpenCode's server, unlike the hooks of the other agents. An error in it must not reach the session.
 - **To keep in mind:** version 2 has another interface for plugins than version 1, so only version 2 is worth supporting. Its event for work in the background is marked as experimental.
-- **Why it waits:** Gemini CLI, Cursor and Grok come first in [M10](milestones.md#m10-other-agents). OpenCode could go before Cursor, which announces neither approvals nor questions.
+- **Why it waits:** no agent is added for now beyond the [planned ones](other-agents.md#steps), as decided on 2026-12-31. Of these, Gemini CLI, Cursor and Grok are still to be built. If that changes, OpenCode could go before Cursor, which announces neither approvals nor questions.
 
 ## Token use for each day
 
@@ -93,25 +94,25 @@ Seen in [Tokometer](https://github.com/sidharth-venadan/tokometer), a menu bar a
 
 ## Where merged work is now
 
-A session whose pull requests are all merged reads "Merged", and that is the last that its line says. In a repository where work goes through an integration branch, it may still wait for its promotion and its release. The pull request could say how far it came: merged into `next`, on `master`, or in `v1.3.1`.
+A session whose pull requests are all merged has the badge "merged", and that is the last that its line says of them. In a repository where work goes through an integration branch, it may still wait for its promotion and its release. The pull request could say how far it came: merged into `next`, on `master`, or in `v1.3.1`.
 
 Seen in [Coral's Merges view](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/merges-view.md), which shows each change as waiting, landed or released, with the tag that holds it. When it cannot tell, it says "unknown" and why.
 
+- **What is there already:** a tag that the session pushed itself, with its checks, and a push to the default branch ([work](protocol.md#work)). Missing is a promotion or a release that another session made, or that I made by hand.
 - **A first version** could show it in the details window and in the tooltip of the pull request's chip alone.
 - **To decide:** whether a session can be found by it, such as all that is merged and not released.
 - **To check:** what it costs to ask GitHub and GitLab whether a branch or a tag holds a commit, and how to find a pull request that was squashed or rebased.
 - **To keep in mind:** the poller stops an hour after a session ends, and a release can come weeks later. It would need a slow round of its own, for each repository and not for each session.
 
-## A note on a session, and finding old ones
+## A note on any session, and finding old ones
 
-A short text of my own on a session, such as "waits for the answer of the design team", shown on its line and in its details. The [search](design.md#searching) would find it too.
+A short text of my own on a session, whatever its level, that stays until I remove it. Now only a session with a [level](protocol.md#attention) other than Normal can have a note, and the note of On Hold or Muted goes with the level at my next prompt.
 
 Coral has [notes, tags and a search](https://github.com/subgentic/coral/blob/main/coral-go/agent_docs/session-history.md) over all past sessions.
 
-- **Planned already:** a note with a level of attention, such as On Hold, in [M25](milestones.md#m25-attention-and-ongoing-sessions). Here it would be on any session.
-- **What is there already:** the search finds an archived session by its title or its newest summary, but only in a list that shows archived sessions.
+- **What is there already:** the note of a level, on the session's line and in its details, and [a title of my own](design.md#renaming-a-session), which lasts and can say what a session is about. The [search](design.md#searching) finds both, and the newest summary, but an archived session only in a list that shows archived ones.
 - **To decide:** whether the search should offer the archived ones by itself when nothing else fits, and whether it should also look in older summaries.
-- **To decide:** whether a note is a [mark](protocol.md#marks), which a secondary trades with its primary, as the archive and the category are.
+- **To decide:** how it stands beside the note of a level: one note for both, or two. As a [mark](protocol.md#marks), which a secondary trades with its primary, it would be a kind of its own, as the title is.
 - **To keep in mind:** the collector can search only what it has. Prompts, replies and transcripts stay on their machine, so Coral's search in the text of the conversations is not possible here.
 
 ## Muting a whole project
@@ -132,7 +133,7 @@ Seen in [OpenBar](https://github.com/wrr-studio/OpenBar), which [mutes or hides 
 
 A session could say that its tests passed, and take it back once the code changed: "Tests passed", then "Changed since the tests". It would help most where a pull request runs no CI, as in our own branch `next`.
 
-Seen in ActraDeck too. It knows test, lint, type check, build and format commands, and compares the state of the repository after the check with the one now. Its [design record](https://github.com/actradeck/actradeck/blob/main/docs/adr/0015-evidence-based-completion.md) has the rules.
+Seen in [ActraDeck](https://github.com/actradeck/actradeck), a local web dashboard for Claude Code and Codex. It knows test, lint, type check, build and format commands, and compares the state of the repository after the check with the one now. Its [design record](https://github.com/actradeck/actradeck/blob/main/docs/adr/0015-evidence-based-completion.md) has the rules.
 
 - **What is there already:** the watcher sees the command line of each call that succeeded, and reads each repository's branch and commit without running git.
 - **A check that failed** has to count too, or an older "passed" stays. The watcher hears of a [call that failed](claude-code.md#a-call-that-failed), but reads only its tool so far, and not its command.
